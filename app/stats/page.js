@@ -188,7 +188,7 @@ export default function StatsPage() {
     // must not create gaps or advance the season / inactivity counter.
     selectedNew.forEach((t, index) => {
       const number = maxArchiveNumber + index + 1;
-      tournaments.push({ number, name: t.name, date: t.date || t.createdAt || '', players: t.players.length, participantIds: [...new Set([...t.players.map(p => canonicalAccountId(p.id)), ...(t.demoTierIds || [])])], id: t.id, seriesTags: t.seriesTags, championId: t.championId, runnerUpId: t.runnerUpId, thirdPlaceIds: t.thirdPlaceIds || [], characterRestriction: t.characterRestriction === true, isNewTournament: true });
+      tournaments.push({ number, name: t.name, date: t.date || t.createdAt || '', players: t.players.length, participantIds: [...new Set([...t.players.map(p => canonicalAccountId(p.id)), ...(t.demoTierIds || [])])], id: t.id, seriesTags: t.seriesTags, championId: t.championId, runnerUpId: t.runnerUpId, thirdPlaceIds: t.thirdPlaceIds || [], characterRestriction: t.characterRestriction === true, characterDeclaration: t.characterDeclaration === true, isNewTournament: true });
       for (const player of t.players) {
         const id = canonicalAccountId(player.id);
         if (!players.has(id)) players.set(id, { id, name: player.name });
@@ -871,7 +871,7 @@ export default function StatsPage() {
     // Character-restricted cups don't qualify for single-character titles.
     // Character use and championship history remain fully counted.
     const restrictedTournamentNumbers = new Set((data.tournaments || [])
-      .filter(t => t.characterRestriction === true)
+      .filter(t => t.characterRestriction === true || t.characterDeclaration === true)
       .map(t => Number(t.number)));
     const soloAchievements = [...reportedByTournament.entries()]
       .filter(([number, characters]) => champions.get(number) === playerId && characters.size === 1 && !restrictedTournamentNumbers.has(number))
@@ -1356,7 +1356,7 @@ export default function StatsPage() {
                           ))}
                         </div>
                       </section>
-                      {selectedCharacterStats.soloAchievements?.length > 0 && <section className="characterUsageSection characterSoloSection"><span className="characterSectionTitle">単騎達成</span><div className="characterSoloList">{[...selectedCharacterStats.soloAchievements.reduce((grouped, item) => { if (!grouped.has(item.character)) grouped.set(item.character, []); grouped.get(item.character).push(item.number); return grouped; }, new Map())].map(([character, numbers]) => <div className="characterSoloEntry" key={character}><div className="characterSoloEntryHead"><button type="button" className="characterSoloCard" title={character} aria-label={character + "の単騎達成大会を表示"} aria-expanded={expandedSoloCharacters.includes(character)} onClick={() => setExpandedSoloCharacters((current) => current.includes(character) ? current.filter((item) => item !== character) : [...current, character])}>{getFighterPortrait(character) && <img className="fighterSquarePortrait" src={getFighterPortrait(character)} alt="" width="128" height="128" loading="lazy" decoding="async" />}</button>{numbers.length > 1 && <span className="characterSoloCount">×{numbers.length}</span>}</div>{expandedSoloCharacters.includes(character) && <div className="characterSoloNumbers" aria-label={character + 'の達成大会'}>{numbers.map((number) => <span key={number}>#{number}</span>)}</div>}</div>)}</div></section>}
+                      {selectedCharacterStats.soloAchievements?.length > 0 && <section className="characterUsageSection characterSoloSection"><span className="characterSectionTitle">単騎達成</span><div className="characterSoloList">{[...selectedCharacterStats.soloAchievements.reduce((grouped, item) => { if (!grouped.has(item.character)) grouped.set(item.character, []); grouped.get(item.character).push(item.number); return grouped; }, new Map())].map(([character, numbers]) => <div className="characterSoloEntry" key={character}><div className="characterSoloEntryHead"><button type="button" className="characterSoloCard" title={character} aria-label={character + (seriesTag === '人形劇' ? "の単騎達成大会番号を表示" : "の単騎達成")} aria-expanded={seriesTag === '人形劇' && expandedSoloCharacters.includes(character)} onClick={() => { if (seriesTag !== '人形劇') return; setExpandedSoloCharacters((current) => current.includes(character) ? current.filter((item) => item !== character) : [...current, character]); }}>{getFighterPortrait(character) && <img className="fighterSquarePortrait" src={getFighterPortrait(character)} alt="" width="128" height="128" loading="lazy" decoding="async" />}</button>{numbers.length > 1 && <span className="characterSoloCount">×{numbers.length}</span>}</div>{seriesTag === '人形劇' && expandedSoloCharacters.includes(character) && <div className="characterSoloNumbers" aria-label={character + 'の達成大会'}>{numbers.map((number) => <span key={number}>#{number}</span>)}</div>}</div>)}</div></section>}
                     </div>
                   </> : <p>この選手のキャラ報告はまだありません。</p>}
                 </>}
