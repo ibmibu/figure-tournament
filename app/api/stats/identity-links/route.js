@@ -85,7 +85,7 @@ export async function GET(request) {
       const results = state.records.filter(row => row.statsSnapshot?.version === 1)
         .map(row => ({
           id: row.id, created_at: row.createdAt,
-          data: row.statsSnapshot,
+          data: { ...row.statsSnapshot, characterDeclaration: row.characterDeclaration === true },
         }));
       const tournaments = results.sort(compareByScheduledStart)
         .map(row => snapshotToPublicResult(row.id, row.data, linkMap));
