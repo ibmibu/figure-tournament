@@ -97,7 +97,7 @@ export default function NewTournamentPage() {
   const [customStageName, setCustomStageName] = useState('');
   const [stageRejects, setStageRejects] = useState(false);
   const [teamTournament, setTeamTournament] = useState(false);
-  const [teamAttack, setTeamAttack] = useState(false);
+  const [teamAttack, setTeamAttack] = useState(true);
   const [autoSeed, setAutoSeed] = useState(false);
   const [characterDeclaration, setCharacterDeclaration] = useState(false);
   const [characterDeclarationCount, setCharacterDeclarationCount] = useState(1);
@@ -139,7 +139,7 @@ export default function NewTournamentPage() {
         setSelectedStages(Array.isArray(t.stages) ? t.stages : [...STAGES]);
         setStageRejects(Boolean(t.stageRejects));
         setTeamTournament(t.teamTournament === true);
-        setTeamAttack(t.teamAttack === true);
+        setTeamAttack(t.teamAttack !== false);
         setAutoSeed(Boolean(t.autoSeed));
         setCharacterDeclaration(Boolean(t.characterDeclaration));
         setCharacterDeclarationCount(Number.isInteger(t.characterDeclarationCount) && t.characterDeclarationCount >= 1 && t.characterDeclarationCount <= 10 ? t.characterDeclarationCount : 1);
@@ -378,9 +378,7 @@ export default function NewTournamentPage() {
 
         <fieldset className="setup-group" disabled={editingStarted}>
           <div className="create-switch-heading"><span className="create-switch-label"><span className="create-switch-title">チーム大会</span><details className="create-help" name="tournament-create-help"><summary className="create-help-icon" aria-label="チーム大会の説明">?</summary><span className="create-help-popover">代表者が参加登録し、任意で相方を招待できます。ソロ参加も可能です。対戦操作は代表者のみ行い、チーム大会の結果は個人戦績にカウントしません。</span></details></span><label className="create-switch-control"><span className="create-switch-status">{teamTournament ? 'あり' : 'なし'}</span><input type="checkbox" checked={teamTournament} onChange={event => setTeamTournament(event.target.checked)} aria-label="チーム大会" /><span className="create-switch-track" aria-hidden="true" /></label></div>
-          {teamTournament && <div className="reject-settings">
-            <div className="create-switch-heading"><span className="create-switch-label"><span className="create-switch-title">チームアタック（TA）</span><details className="create-help" name="tournament-create-help"><summary className="create-help-icon" aria-label="チームアタックの説明">?</summary><span className="create-help-popover">味方への攻撃が当たるルールにするか選択します。</span></details></span><div className="format-options"><button type="button" className={!teamAttack ? 'format-option selected' : 'format-option'} aria-pressed={!teamAttack} onClick={() => setTeamAttack(false)}>TAなし</button><button type="button" className={teamAttack ? 'format-option selected' : 'format-option'} aria-pressed={teamAttack} onClick={() => setTeamAttack(true)}>TAあり</button></div></div>
-          </div>}
+          {teamTournament && <div className="create-switch-heading"><span className="create-switch-label"><span className="create-switch-title">チームアタック</span></span><label className="create-switch-control"><span className="create-switch-status">{teamAttack ? 'あり' : 'なし'}</span><input type="checkbox" checked={teamAttack} onChange={event => setTeamAttack(event.target.checked)} aria-label="チームアタック" /><span className="create-switch-track" aria-hidden="true" /></label></div>}
         </fieldset>
 
         <fieldset className="setup-group" disabled={editingStarted}>
