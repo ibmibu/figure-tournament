@@ -345,8 +345,8 @@ export async function GET(request) {
       // rarely change during a set. Fetch them only on full page loads.
       if (!liveMode) {
         const participantIds = [...new Set((tournament.joinedPlayers || [])
-          .filter(player => !player.isDemo)
-          .map(player => String(player.userId || player.id || ''))
+          .flatMap(player => [player, player?.teamMate].filter(member => member && !member.isDemo))
+          .map(member => String(member.userId || member.id || ''))
           .filter(value => /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(value)))];
         tournament.participantAvatars = {};
         if (participantIds.length) {
