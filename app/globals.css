@@ -2064,7 +2064,7 @@ body .tournament-detail-page .bracket-admin-log-dot{
 
 /* Keep the invited teammate immediately beside the captain in team rosters. */
 .tournament-detail-page .participant-name-with-avatar:has(.team-member-inline){flex-wrap:wrap;row-gap:4px}
-.tournament-detail-page .team-member-inline{display:inline;max-width:100%;overflow-wrap:anywhere;font-weight:600;color:#345c87}
+.tournament-detail-page .team-member-inline{display:inline-flex;align-items:center;gap:8px;max-width:100%;overflow-wrap:anywhere;font-weight:600;color:#345c87;text-decoration:none}.tournament-detail-page .team-member-inline:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* Only team tournaments: stack captain and teammate within each existing
    35px bracket entrant row, without shifting match cards or connector lines. */
