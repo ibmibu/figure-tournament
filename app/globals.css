@@ -2152,3 +2152,11 @@ body .tournament-detail-page .bracket-admin-log-dot{
 .tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2).winner-line{
   background:#b8d4f5!important;color:#283447!important;
 }
+
+/* Homepage announcements */
+.home-announcements{margin:0 0 18px}
+.home-announcements .section-title h2{color:#5e45a8}
+.home-announcement-item{margin-top:16px;padding:14px 16px;border-radius:8px;background:#f5f1fc;border-left:4px solid #7658c5}
+.home-announcement-item time{display:block;color:#777381;font-size:11px;margin-bottom:5px}
+.home-announcement-item h3{margin:0 0 6px;color:#393149;font-size:14px}
+.home-announcement-item p{margin:0;color:#625d6b;line-height:1.65;font-size:13px}
