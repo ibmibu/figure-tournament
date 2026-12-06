@@ -10,7 +10,7 @@ const client = (key) => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, key, 
 });
 
 async function getUser(request) {
-  const token = (request.headers.get('authorization') || '').match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
   const { data: { user }, error } = await client(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY).auth.getUser(token);
   return error ? null : user;
