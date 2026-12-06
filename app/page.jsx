@@ -240,8 +240,9 @@ export default function Home() {
       </form>}
       {announcementError && isSiteAdmin && !announcementFormOpen && <p className="form-error" role="alert">{announcementError}</p>}
       <div className="home-announcement-list">
-        {announcements.length ? announcements.map(item => <article className="home-announcement-item" key={item.id}>
+        {announcements.length ? announcements.slice(0, 3).map(item => <article className="home-announcement-item" key={item.id}>
           <button type="button" className="home-announcement-title" onClick={() => setSelectedAnnouncement(item)}>
+            <time dateTime={String(item.date).slice(0, 10)}>{String(item.date).slice(0, 10).replaceAll('-', '/')}</time>
             {item.title}
           </button>
           {isSiteAdmin && <div className="announcement-item-actions">
@@ -285,6 +286,7 @@ export default function Home() {
         <Link href="/privacy">プライバシーポリシー</Link>
         <Link href="/disclaimer">免責事項</Link>
         <Link href="/contact">お問い合わせ</Link>
+        <Link href="/announcements">お知らせ一覧</Link>
       </nav>
     </footer>
   </main>;
