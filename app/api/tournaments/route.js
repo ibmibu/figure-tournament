@@ -103,6 +103,11 @@ function publicTournament(row, user, legacyOwnerToken = '') {
     return { ...safe, ...safeMate, ...(canSeeCode(p) && friendCode ? { friendCode } : {}) };
   };
   publicData.joinedPlayers = (data.joinedPlayers || []).map(redactPlayer);
+  // Check-in user IDs are private; expose only the organizer's roster or
+  // the requesting participant's own check-in state, plus a public count.
+  const checkInIds = Array.isArray(data.teamCheckIns) ? data.teamCheckIns.map(String) : [];
+  publicData.teamCheckInCount = checkInIds.length || Number(data.teamCheckInCount || 0);
+  publicData.teamCheckIns = isOwner ? checkInIds : (user ? checkInIds.filter(id => id === String(user.id)) : []);
   publicData.teamProvisionalPlayers = (data.teamProvisionalPlayers || []).map(redactPlayer);
   if (data.bracket?.rounds) {
     publicData.bracket = {
@@ -126,7 +131,7 @@ function publicTournament(row, user, legacyOwnerToken = '') {
   delete publicData.participantAvatars;
   delete publicData.statsSnapshot;
   return { ...publicData, characterReports: visibleReports, isOwner,
-    canEditSettings: siteAdmin || (isOwner && !data.bracket),
+    canEditSettings: siteAdmin || (isOwner && !data.bracket && !data.teamCheckInStartedAt),
     ...(isOwner ? { overlayOwnerId: ownerUserId } : {}), effectiveStreamMatchId };
 }
 
@@ -521,6 +526,11 @@ export async function PUT(request) {
       ? existingOwnerId === user.id
       : Boolean(legacyOwnerToken && row.owner_token === legacyOwnerToken);
     const siteAdmin = isSiteAdministrator(user);
+    if (existing.teamCheckInStartedAt &&
+        JSON.stringify(input.joinedPlayers ?? existing.joinedPlayers ?? []) !==
+        JSON.stringify(existing.joinedPlayers ?? [])) {
+      return NextResponse.json({ error: 'チェックイン開始後は参加チームを変更できません。' }, { status: 409 });
+    }
 
     // Settings editing is isolated from match updates. Only the owner before
     // starting, or the one server-verified site administrator for any event,
@@ -528,6 +538,8 @@ export async function PUT(request) {
     if (body?.editSettings === true) {
       if (!isCurrentOwner && !siteAdmin)
         return NextResponse.json({ error: '大会設定を編集する権限がありません。' }, { status: 403 });
+      if (existing.teamCheckInStartedAt && !siteAdmin)
+        return NextResponse.json({ error: 'チェックイン開始後は大会設定を編集できません。' }, { status: 409 });
       if (existing.bracket && !siteAdmin)
         return NextResponse.json({ error: '大会開始後は設定を編集できません。' }, { status: 409 });
       if (input.tournamentType !== undefined && !['single', 'double'].includes(input.tournamentType))
