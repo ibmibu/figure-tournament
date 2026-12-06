@@ -2179,3 +2179,17 @@ body .tournament-detail-page .bracket-admin-log-dot{
 .announcement-item-actions{margin-top:12px}
 .announcement-item-actions button{padding:6px 10px;font-size:11px}
 @media(max-width:600px){.announcement-admin-form{padding:12px}.home-announcement-item{padding:12px}}
+
+
+/* Announcement title list and full-text dialog */
+.home-announcement-title{display:block;width:100%;padding:0;border:0;background:transparent;color:#302a3b;text-align:left;font:inherit;font-size:15px;font-weight:600;line-height:1.5;cursor:pointer}
+.home-announcement-title:hover{text-decoration:underline}
+.announcement-detail-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(25,22,32,.48)}
+.announcement-detail-dialog{position:relative;width:min(100%,560px);max-height:min(80vh,720px);overflow:auto;padding:24px;border-radius:10px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.announcement-detail-close{position:absolute;top:10px;right:12px;width:32px;height:32px;border:0;border-radius:6px;background:#f1eff5;color:#4b4655;font-size:22px;line-height:1;cursor:pointer}
+.announcement-detail-dialog time{display:block;margin:0 40px 8px 0;color:#777381;font-size:12px}
+.announcement-detail-dialog h3{margin:0 36px 14px 0;color:#302a3b;font-size:18px;line-height:1.5}
+.announcement-detail-dialog p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;color:#494552}
+.announcement-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.announcement-detail-actions button{padding:8px 14px}
+@media(max-width:600px){.announcement-detail-backdrop{padding:12px}.announcement-detail-dialog{padding:20px 16px;max-height:85vh}}
