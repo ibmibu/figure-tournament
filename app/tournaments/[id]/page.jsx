@@ -896,7 +896,7 @@ export default function TournamentPage() {
       setTournament(previous => previous ? {
         ...previous,
         teamCheckIns: [...new Set([...(previous.teamCheckIns || []), String(currentUserId)])],
-        teamCheckInCount: Math.max(Number(previous.teamCheckInCount || 0), (previous.teamCheckIns || []).length + 1),
+        teamCheckInCount: Number(previous.teamCheckInCount || 0) + 1,
       } : previous);
       setNotice('チェックインしました。');
     } catch (error) {
@@ -2147,7 +2147,7 @@ export default function TournamentPage() {
       <div className="tournament-card-top"><h2>大会概要</h2></div>
       <div className="overview-actions">
         {isOwner && !tournament.bracket && tournament.declarationPhase !== 'collecting' && <button className="submit overview-start-button" type="button" onClick={startBracket} disabled={savingBracket || (!tournament.teamTournament && registeredTeamCount < 2)}>{tournament.teamTournament
-          ? (!tournament.teamCheckInStartedAt ? '大会を開始してチェックイン' : !tournament.teamCheckInCompletedAt ? 'チェックインを締め切ってチーム結成' : tournament.declarationPhase === 'published' ? 'トーナメント表を作成' : 'トーナメント表へ')
+          ? (!tournament.teamCheckInStartedAt ? '大会を開始してチェックイン' : !tournament.teamCheckInCompletedAt ? 'チェックインを締め切ってチーム結成' : tournament.characterDeclaration && tournament.declarationPhase !== 'published' ? 'キャラ宣言を開始' : 'トーナメント表を作成')
           : tournament.declarationPhase === 'published' ? 'トーナメント表へ' : '大会を開始する'}</button>}
         {tournament.bracket && <button className="overview-bracket-button" type="button" onClick={() => { setShowTournamentOverview(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>トーナメント表へ</button>}
         {tournament.teamTournament && tournament.teamCheckInStartedAt && !tournament.teamCheckInCompletedAt && <>
