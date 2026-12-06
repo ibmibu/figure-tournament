@@ -2158,7 +2158,7 @@ export default function TournamentPage() {
         </>}
         {tournament.teamTournament && tournament.teamCheckInCompletedAt &&
           <p className="setting-help overview-join-status">チーム結成済み：{registeredTeamCount}チーム</p>}
-        {(tournament.canEditSettings || (isOwner && !tournament.bracket)) && <a className="button-link overview-edit-link" href={`/tournaments/new?edit=${encodeURIComponent(id)}`}>編集</a>}
+        {(tournament.canEditSettings || (isOwner && !tournament.bracket && !tournament.teamCheckInStartedAt)) && <a className="button-link overview-edit-link" href={`/tournaments/new?edit=${encodeURIComponent(id)}`}>編集</a>}
         {!tournament.bracket && !tournament.teamCheckInStartedAt && !(tournament.teamTournament ? myTeam : joinedPlayers.some(player =>
           !player.isDemo && String(player.userId || player.id) === String(currentUserId))) && (
           registeredTeamCount >= Number(tournament.participants || 8)
@@ -2225,7 +2225,7 @@ export default function TournamentPage() {
       <h2 className="participant-section-heading">{tournament.teamTournament ? '参加チーム' : '参加者'}（{registeredTeamCount}/{tournament.participants || 8}{tournament.teamTournament ? 'チーム' : '人'}）</h2>
       {joinedPlayers.length ? <ul className="joined-player-list">{joinedPlayers.map(player => <li key={player.id}><span className="participant-name-with-avatar"><span className="participant-avatar-square">{tournament.participantAvatars?.[String(player.userId || player.id)] ? <img src={tournament.participantAvatars[String(player.userId || player.id)]} alt="" onError={event => { event.currentTarget.style.display = "none"; }} /> : null}</span><a href={`/players/${encodeURIComponent(player.userId || player.id)}?name=${encodeURIComponent(player.name)}`} className="participant-history-link">{player.name}</a>{tournament.teamTournament && player.teamMate && <a href={`/players/${encodeURIComponent(player.teamMate.userId || player.teamMate.id)}?name=${encodeURIComponent(player.teamMate.name)}`} className="team-member-inline"><span className="participant-avatar-square">{tournament.participantAvatars?.[String(player.teamMate.userId || player.teamMate.id)] ? <img src={tournament.participantAvatars[String(player.teamMate.userId || player.teamMate.id)]} alt="" onError={event => { event.currentTarget.style.display = "none"; }} /> : null}</span><span>{player.teamMate.name}</span></a>}{tournament.teamTournament && !tournament.bracket && !player.teamMate &&
           provisionalTeamPlayers.some(entry => String(entry.id) === String(player.id)) &&
-          <span className="team-provisional-label">仮参加</span>}</span>{!tournament.bracket && (isOwner ? <button type="button" onClick={() => leaveTournament(player.id)}>登録を削除</button> : !player.isDemo && (tournament.teamTournament ? isTeamMember(player, currentUserId)
+          <span className="team-provisional-label">仮参加</span>}</span>{!tournament.bracket && !tournament.teamCheckInStartedAt && (isOwner ? <button type="button" onClick={() => leaveTournament(player.id)}>登録を削除</button> : !player.isDemo && (tournament.teamTournament ? isTeamMember(player, currentUserId)
         : String(player.userId || player.id) === String(currentUserId))
         ? <button type="button" onClick={withdrawTournament}>{tournament.teamTournament && !isTeamCaptain(player, currentUserId) ? 'ペアから抜ける' : '参加を解除'}</button> : null)}</li>)}</ul> : <p className="setting-help">まだ参加者はいません。</p>}
       {tournament.teamTournament && provisionalTeamPlayers.length > 0 && tournament.bracket &&
