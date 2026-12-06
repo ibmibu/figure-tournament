@@ -61,13 +61,13 @@ export async function POST(request) {
     const user = await authUser(request);
     if (!user) return fail('Googleログインが必要です。', 401);
     const { id, action, token } = await request.json();
-    if (!validId(id) || !['create', 'accept'].includes(action) ||
+    if (!validId(id) || !['create', 'accept', 'solo'].includes(action) ||
         (action === 'accept' && !validToken(token)))
       return fail('操作内容が正しくありません。');
 
     const db = client(process.env.SUPABASE_SERVICE_ROLE_KEY);
     let profile = null;
-    if (action === 'accept') {
+    if (action === 'accept' || action === 'solo') {
       const { data, error } = await db.from('profiles')
         .select('display_name,friend_code').eq('user_id', user.id).maybeSingle();
       if (error) throw error;
@@ -83,10 +83,29 @@ export async function POST(request) {
       const tournament = currentRow.data || {};
       if (!isOpen(tournament)) return fail('大会開始後はペアの招待・参加ができません。', 409);
       const players = Array.isArray(tournament.joinedPlayers) ? tournament.joinedPlayers : [];
+      if (action === 'solo') {
+        const captain = players.find(p => !p.isDemo && isTeamCaptain(p, user.id));
+        if (!captain) return fail('参加登録した本人だけがソロチームを設定できます。', 403);
+        if (captain.teamMate || captain.soloTeam) return fail('すでにチームが成立しています。', 409);
+        const updated = { ...tournament,
+          joinedPlayers: players.map(p => String(p.id) === String(captain.id)
+            ? { ...p, soloTeam: true } : p),
+          teamInvites: { ...(tournament.teamInvites || {}) },
+        };
+        delete updated.teamInvites[String(captain.id)];
+        const { data: changed, error: writeError } =
+          await saveTournamentRevision(db, id, tournament, updated);
+        if (writeError) throw writeError;
+        if (!changed?.length) continue;
+        return NextResponse.json({ ok: true, captainName: captain.name, soloTeam: true }, {
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
+
       if (action === 'create') {
         const captain = players.find(p => !p.isDemo && isTeamCaptain(p, user.id));
         if (!captain) return fail('参加登録した代表者だけが招待できます。', 403);
-        if (captain.teamMate) return fail('すでに相方が参加しています。', 409);
+        if (captain.teamMate || captain.soloTeam) return fail('すでにチームが成立しています。', 409);
         const secret = randomBytes(24).toString('base64url');
         const updated = { ...tournament,
           teamInvites: { ...(tournament.teamInvites || {}), [String(captain.id)]: hash(secret) },
