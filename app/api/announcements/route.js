@@ -15,7 +15,7 @@ function clients() {
 }
 
 async function authorize(request) {
-  const token = (request.headers.get('authorization') || '').match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
   const { auth, admin } = clients();
   const { data: { user }, error } = await auth.auth.getUser(token);
@@ -30,7 +30,7 @@ function cleanAnnouncement(input) {
   const date = typeof input?.date === 'string' ? input.date.trim() : '';
   if (!title || title.length > 100) return { error: 'タイトルは1〜100文字で入力してください。' };
   if (!body || body.length > 2000) return { error: '本文は1〜2000文字で入力してください。' };
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z')))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z')))
     return { error: '日付を正しく入力してください。' };
   return { value: { title, body, date } };
 }
