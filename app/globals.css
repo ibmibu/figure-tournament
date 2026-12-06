@@ -2193,3 +2193,9 @@ body .tournament-detail-page .bracket-admin-log-dot{
 .announcement-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
 .announcement-detail-actions button{padding:8px 14px}
 @media(max-width:600px){.announcement-detail-backdrop{padding:12px}.announcement-detail-dialog{padding:20px 16px;max-height:85vh}}
+
+/* Announcement archive page */
+.announcements-page .section-title{align-items:center}
+.announcements-page .home-announcement-item{margin-top:0}
+.home-announcement-title time{display:block;margin-bottom:5px;color:#777381;font-size:11px;font-weight:500}
+.home-legal-links{display:flex;flex-wrap:wrap;gap:14px}
