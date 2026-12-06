@@ -110,8 +110,8 @@ export default function Home() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
         if (active) setAnnouncements(result.announcements || []);
-      } catch (error) {
-        if (active) setAnnouncementError(error.message || 'お知らせを読み込めませんでした。');
+      } catch {
+        // Keep the announcement section quiet when loading fails.
       }
       if (!session?.access_token) {
         if (active) setIsSiteAdmin(false);
