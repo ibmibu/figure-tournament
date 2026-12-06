@@ -152,6 +152,7 @@ export async function POST(request) {
         teamProvisionalPlayers: draw.provisionalPlayers,
         teamCheckInCompletedAt: new Date().toISOString(),
         teamCheckInCount: checkIns.length,
+        teamCheckIns: [],
         status: 'チーム結成済み',
         characterDeclarations: {},
         declarationPhase: latest.characterDeclaration ? 'pending' : latest.declarationPhase,
