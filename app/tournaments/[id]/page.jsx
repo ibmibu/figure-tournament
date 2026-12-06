@@ -459,11 +459,11 @@ export default function TournamentPage() {
                   const cached = readCachedAvatars(id);
                   const roster = avatarRosterKey(archive.joinedPlayers);
                   const avatars = cached?.rosterKey === roster ? cached.avatars : Object.fromEntries(
-                    (archive.joinedPlayers || [])
-                      .filter(player => !player.isDemo &&
-                        /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(player.userId || '')))
-                      .map(player => [String(player.userId),
-                        '/api/profile/avatar?userId=' + encodeURIComponent(player.userId)])
+                    (archive.joinedPlayers || []).flatMap(player => [player, player?.teamMate])
+                      .filter(member => member && !member.isDemo &&
+                        /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(member.userId || member.id || '')))
+                      .map(member => [String(member.userId || member.id),
+                        '/api/profile/avatar?userId=' + encodeURIComponent(member.userId || member.id)])
                   );
                   avatarMapRef.current = avatars;
                   avatarRosterRef.current = avatarRosterKey(archive.joinedPlayers);
@@ -1898,7 +1898,7 @@ export default function TournamentPage() {
         </form> : <p className="setting-help">コメントできるのは主催者と大会参加者のみです。</p>}
         {boardError && <p className="form-error" role="alert">{boardError.replaceAll('掲示板', 'コメント')}</p>}
       </section>}
-      {tournament.bracket && !showTournamentOverview && <section className="tournament-live-panel" id="tournament-bracket">
+      {tournament.bracket && !showTournamentOverview && <section className={`tournament-live-panel${tournament.teamTournament ? " team-tournament-bracket" : ""}`} id="tournament-bracket">
         <div className="bracket-header"><h2>トーナメント表</h2></div>
         <p className="setting-help">{tournament.stageRejects
         ? '設定されたBO形式・使用ステージ・拒否数に従い、ゲームごとに両選手が勝敗を報告します。'
