@@ -2140,3 +2140,20 @@ body .tournament-detail-page .bracket-admin-log-dot{
 
 /* Slightly smaller labels for single/double elimination choices only. */
 .tournament-create-page .tournament-type-options .format-option strong { font-size: 15px; }
+
+
+/* Team tournament cards: soft red for the upper team and soft blue for the lower team. */
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1),
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1).winner-line{
+  background:#f8dddd!important;color:#283447!important;
+}
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1) .player-score{
+  background:#efc4c4!important;color:#283447!important;border-left-color:#e6b5b5!important;
+}
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2),
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2).winner-line{
+  background:#dce9f8!important;color:#283447!important;
+}
+.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2) .player-score{
+  background:#c4d9f1!important;color:#283447!important;border-left-color:#b4cde9!important;
+}
