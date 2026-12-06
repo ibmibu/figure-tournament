@@ -51,6 +51,7 @@ export default function Home() {
   const [editingAnnouncementId, setEditingAnnouncementId] = useState('');
   const [announcementSaving, setAnnouncementSaving] = useState(false);
   const [announcementFormOpen, setAnnouncementFormOpen] = useState(false);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [announcementError, setAnnouncementError] = useState('');
 
   useEffect(() => {
@@ -240,15 +241,27 @@ export default function Home() {
       {announcementError && isSiteAdmin && !announcementFormOpen && <p className="form-error" role="alert">{announcementError}</p>}
       <div className="home-announcement-list">
         {announcements.length ? announcements.map(item => <article className="home-announcement-item" key={item.id}>
-          <time dateTime={String(item.date).slice(0, 10)}>{String(item.date).slice(0, 10).replaceAll('-', '/')}</time>
-          <h3>{item.title}</h3>
-          <p>{item.body}</p>
+          <button type="button" className="home-announcement-title" onClick={() => setSelectedAnnouncement(item)}>
+            {item.title}
+          </button>
           {isSiteAdmin && <div className="announcement-item-actions">
             <button type="button" onClick={() => editAnnouncement(item)}>編集</button>
             <button type="button" className="danger-button" onClick={() => deleteAnnouncement(item.id)}>削除</button>
           </div>}
         </article>) : <p className="announcement-empty">現在お知らせはありません。</p>}
       </div>
+      {selectedAnnouncement && <div className="announcement-detail-backdrop" onClick={() => setSelectedAnnouncement(null)}>
+        <section className="announcement-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="announcement-detail-title" onClick={event => event.stopPropagation()}>
+          <button type="button" className="announcement-detail-close" onClick={() => setSelectedAnnouncement(null)} aria-label="閉じる">×</button>
+          <time dateTime={String(selectedAnnouncement.date).slice(0, 10)}>{String(selectedAnnouncement.date).slice(0, 10).replaceAll('-', '/')}</time>
+          <h3 id="announcement-detail-title">{selectedAnnouncement.title}</h3>
+          <p>{selectedAnnouncement.body}</p>
+          <div className="announcement-detail-actions">
+            {isSiteAdmin && <button type="button" onClick={() => { const item = selectedAnnouncement; setSelectedAnnouncement(null); editAnnouncement(item); }}>編集</button>}
+            <button type="button" className="submit" onClick={() => setSelectedAnnouncement(null)}>閉じる</button>
+          </div>
+        </section>
+      </div>}
     </section>
     <section className="tournaments">
       <div className="section-title">
