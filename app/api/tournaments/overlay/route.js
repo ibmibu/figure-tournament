@@ -16,7 +16,7 @@ const OVERLAY_SELECT = [
   'bracket:data->bracket', 'joinedPlayers:data->joinedPlayers',
   'streamMatchId:data->streamMatchId', 'streamHoldMatchId:data->streamHoldMatchId',
   'streamHoldUntil:data->>streamHoldUntil', 'bestOf:data->bestOf',
-  'stageRejects:data->stageRejects', 'stageActionRevision:data->stageActionRevision',
+  'stageRejects:data->stageRejects', 'teamTournament:data->teamTournament', 'stageActionRevision:data->stageActionRevision',
 ].join(',');
 // Full-bracket OBS does not need registration lists, historical metadata,
 // scoreboard hold settings or other unrelated tournament fields. Keep the
@@ -149,11 +149,12 @@ const MAX_BRACKET_WATCHES = 8;
 // overlay. Realtime listens to these IDs, not every tournament on the site.
 async function pendingBracketWatchIds(db, userId) {
   if (!userId) return [];
-  const [owned, entered] = await Promise.all([
+  const [owned, entered, teamEntered] = await Promise.all([
     readOverlayIndex(db, { ownerUserId: userId }),
     readOverlayIndex(db, { joinedPlayers: [{ userId }] }),
+    readOverlayIndex(db, { joinedPlayers: [{ teamMate: { userId } }] }),
   ]);
-  const candidates = [...owned, ...entered]
+  const candidates = [...owned, ...entered, ...teamEntered]
     .filter(row => ['募集中', 'キャラ宣言中', '開始'].includes(row.status))
     .sort((a, b) => overlayAt(b) - overlayAt(a));
   return [...new Set(candidates.map(row => String(row.id)))].slice(0, MAX_BRACKET_WATCHES);
@@ -239,7 +240,8 @@ export async function GET(request) {
         if (bracketView) {
           // Seeded participants may not have a playable match yet.
           const registered = (row.data?.joinedPlayers || []).some(p =>
-            !p?.isDemo && String(p.userId || p.id) === String(selector));
+            !p?.isDemo && (String(p.userId || p.id) === String(selector) ||
+              (!p?.teamMate?.isDemo && String(p?.teamMate?.userId || p?.teamMate?.id || '') === String(selector))));
           if (!registered) row = null;
         } else {
           personalMatch = ownOverlayMatch(row.data, selector);
@@ -324,6 +326,7 @@ export async function GET(request) {
     const score = !t.stageRejects && !selected.winnerId
       ? editableSetScores(t, selected) : selected.matchState?.score || {};
     const match = {
+      teamTournament: t.teamTournament === true,
       player1: selected.player1.name || '',
       player2: selected.player2.name || '',
       score1: Number(score[selected.player1.id] || 0),
