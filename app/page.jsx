@@ -50,6 +50,7 @@ export default function Home() {
   const [announcementDate, setAnnouncementDate] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [editingAnnouncementId, setEditingAnnouncementId] = useState('');
   const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [announcementFormOpen, setAnnouncementFormOpen] = useState(false);
   const [announcementError, setAnnouncementError] = useState('');
 
   useEffect(() => {
@@ -138,6 +139,7 @@ export default function Home() {
   }, []);
 
   const resetAnnouncementForm = () => {
+    setAnnouncementFormOpen(false);
     setEditingAnnouncementId('');
     setAnnouncementTitle('');
     setAnnouncementBody('');
@@ -202,6 +204,7 @@ export default function Home() {
   };
 
   const editAnnouncement = item => {
+    setAnnouncementFormOpen(true);
     setEditingAnnouncementId(item.id);
     setAnnouncementTitle(item.title);
     setAnnouncementBody(item.body);
@@ -216,8 +219,14 @@ export default function Home() {
   return <main className="page">
     
     <section className="tournaments home-announcements">
-      <div className="section-title"><h2>お知らせ</h2></div>
-      {isSiteAdmin && <form className="announcement-admin-form" onSubmit={saveAnnouncement}>
+      <div className="section-title">
+        <h2>お知らせ</h2>
+        {isSiteAdmin && <button type="button" className="button-link" onClick={() => {
+          resetAnnouncementForm();
+          setAnnouncementFormOpen(true);
+        }}>＋ お知らせを追加</button>}
+      </div>
+      {isSiteAdmin && announcementFormOpen && <form className="announcement-admin-form" onSubmit={saveAnnouncement}>
         <h3>{editingAnnouncementId ? 'お知らせを編集' : 'お知らせを投稿'}</h3>
         <label>日付<input type="date" value={announcementDate} onChange={event => setAnnouncementDate(event.target.value)} required /></label>
         <label>タイトル<input type="text" value={announcementTitle} onChange={event => setAnnouncementTitle(event.target.value)} maxLength={100} placeholder="タイトル" required /></label>
@@ -228,7 +237,7 @@ export default function Home() {
           {editingAnnouncementId && <button type="button" onClick={resetAnnouncementForm}>編集をキャンセル</button>}
         </div>
       </form>}
-      {announcementError && !isSiteAdmin && <p className="form-error" role="alert">{announcementError}</p>}
+      {announcementError && isSiteAdmin && !announcementFormOpen && <p className="form-error" role="alert">{announcementError}</p>}
       <div className="home-announcement-list">
         {announcements.length ? announcements.map(item => <article className="home-announcement-item" key={item.id}>
           <time dateTime={String(item.date).slice(0, 10)}>{String(item.date).slice(0, 10).replaceAll('-', '/')}</time>
