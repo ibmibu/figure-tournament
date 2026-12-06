@@ -32,11 +32,15 @@ export async function GET(request) {
       const { admin: service } = createAdminAuthClients();
       admin = service;
     }
-    const { data, error } = await admin.from('site_announcements')
+    const all = url.searchParams.get('all') === '1';
+    let query = admin.from('site_announcements')
       .select('id,title,body,date,created_at,updated_at')
       .order('date', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(30);
+      .order('created_at', { ascending: false });
+    // The homepage only needs three records. Fetch the full history only on
+    // the dedicated announcements page.
+    if (!all) query = query.limit(3);
+    const { data, error } = await query;
     if (error) throw error;
     return json({ announcements: data || [], ...(manage ? { isAdmin: true } : {}) });
   } catch (error) {
