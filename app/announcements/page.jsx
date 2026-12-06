@@ -17,7 +17,9 @@ export default function AnnouncementsPage() {
       setAnnouncements(cached.announcements);
       setLoading(false);
     }
-    if (!cached?.fresh) {
+    const browserReload = typeof window !== 'undefined'
+      && window.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+    if (!cached?.fresh || browserReload) {
       fetch('/api/announcements?all=1')
         .then(async response => {
           const result = await response.json();
