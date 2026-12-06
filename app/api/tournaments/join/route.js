@@ -88,7 +88,7 @@ export async function DELETE(request) {
     if (readError) throw readError;
     if (!row) return NextResponse.json({ error: '大会が見つかりません。' }, { status: 404 });
     const existing = row.data || {};
-    if (existing.bracket || existing.status === '対戦中' || existing.status === '終了') {
+    if (existing.bracket || existing.teamCheckInStartedAt || existing.status === 'チェックイン中' || existing.status === 'チーム結成済み' || existing.status === '対戦中' || existing.status === '終了') {
       return NextResponse.json({ error: '大会開始後は参加を解除できません。' }, { status: 409 });
     }
     const players = Array.isArray(existing.joinedPlayers) ? existing.joinedPlayers : [];
