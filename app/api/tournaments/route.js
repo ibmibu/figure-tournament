@@ -753,6 +753,8 @@ export async function PUT(request) {
     if (startingTeamEvent) {
       const plan = teamRegistrationPlan(existing);
       canonicalTeamRoster = rebuildDrawnTeamRoster(existing, input.joinedPlayers);
+      const expectedProvisional = existing.teamCheckInCompletedAt
+        ? (existing.teamProvisionalPlayers || []) : plan.provisionalPlayers;
       const provisionalIds = list => (Array.isArray(list) ? list : []).map(player =>
         String(player?.id || ''));
       const requiredIds = canonicalTeamRoster?.map(player => String(player.id)).sort() || [];
@@ -760,7 +762,7 @@ export async function PUT(request) {
         [match.player1, match.player2].filter(Boolean).map(player => String(player.id))).sort();
       if (plan.teamCount < 2 || !canonicalTeamRoster ||
           JSON.stringify(provisionalIds(input.teamProvisionalPlayers)) !==
-            JSON.stringify(provisionalIds(plan.provisionalPlayers)) ||
+            JSON.stringify(provisionalIds(expectedProvisional)) ||
           JSON.stringify(firstRoundIds) !== JSON.stringify(requiredIds)) {
         return NextResponse.json({
           error: '参加チームの情報が更新されたか、ペア抽選結果が不正です。画面を再読み込みして大会を開始してください。',
@@ -790,7 +792,9 @@ export async function PUT(request) {
       ? { ...safeInput,
           ...(startingTeamEvent ? {
             joinedPlayers: canonicalTeamRoster,
-            teamProvisionalPlayers: teamRegistrationPlan(existing).provisionalPlayers,
+            teamProvisionalPlayers: existing.teamCheckInCompletedAt
+              ? (existing.teamProvisionalPlayers || [])
+              : teamRegistrationPlan(existing).provisionalPlayers,
             bracket: canonicalTeamBracket,
           } : {}),
           teamTournament: existing.teamTournament === true,
