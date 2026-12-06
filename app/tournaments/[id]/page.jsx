@@ -892,11 +892,7 @@ export default function TournamentPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'チェックインできませんでした。');
-      setTournament(previous => previous ? {
-        ...previous,
-        teamCheckIns: [...new Set([...(previous.teamCheckIns || []), String(currentUserId)])],
-        teamCheckInCount: Number(previous.teamCheckInCount || 0) + 1,
-      } : previous);
+      await loadTournament();
       setNotice('チェックインしました。');
     } catch (error) {
       setError(error.message || 'チェックインできませんでした。');
