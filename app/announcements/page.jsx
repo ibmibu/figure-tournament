@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { readAnnouncementCache, writeAnnouncementCache } from '../../lib/announcement-cache';
 
 export default function AnnouncementsPage() {
   const [announcements, setAnnouncements] = useState([]);
@@ -11,14 +12,28 @@ export default function AnnouncementsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/announcements?all=1', { cache: 'no-store' })
-      .then(async response => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
-        if (active) setAnnouncements(result.announcements || []);
-      })
-      .catch(err => { if (active) setError(err.message || 'お知らせを読み込めませんでした。'); })
-      .finally(() => { if (active) setLoading(false); });
+    const cached = readAnnouncementCache('all');
+    if (cached) {
+      setAnnouncements(cached.announcements);
+      setLoading(false);
+    }
+    if (!cached?.fresh) {
+      fetch('/api/announcements?all=1')
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
+          const latest = result.announcements || [];
+          writeAnnouncementCache('all', latest);
+          if (active) {
+            setAnnouncements(latest);
+            setError('');
+          }
+        })
+        .catch(err => {
+          if (active && !cached) setError(err.message || 'お知らせを読み込めませんでした。');
+        })
+        .finally(() => { if (active) setLoading(false); });
+    }
     return () => { active = false; };
   }, []);
 
