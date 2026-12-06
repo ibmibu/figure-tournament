@@ -375,7 +375,7 @@ export default function TournamentPage() {
 
   // The board is displayed only while the bracket view is open. Do not
   // poll it from the overview or once the tournament has completed.
-  const boardVisible = Boolean(tournament?.bracket && !showTournamentOverview);
+  const boardVisible = Boolean(tournament);
   const boardFinished = Boolean(tournament?.bracket?.complete);
   useEffect(() => {
     if (!boardVisible) return;
@@ -2114,6 +2114,24 @@ export default function TournamentPage() {
         <p className="setting-help team-provisional-note">仮参加（対戦表には入りません）：{provisionalTeamPlayers.map(player => player.name).join('、')}</p>}
       {tournament.teamTournament && !tournament.bracket && provisionalTeamPlayers.length > 0 &&
         <p className="setting-help team-provisional-note">仮参加者は追加のソロ参加者が登録されると抽選対象になります。ペアの組み合わせは大会開始時にランダム抽選し、仮参加のままなら対戦表には入りません。</p>}
+      <section className="tournament-board" aria-label="大会コメント">
+        <h3>コメント</h3>
+        <p className="setting-help">大会開始前の質問・連絡にも利用できます。</p>
+        <div className="tournament-board-scroll" role="region" aria-label="コメント履歴" tabIndex={0}>
+          {boardMessages.length ? boardMessages.slice().reverse().map(message => <article className="tournament-board-entry" key={message.id}>
+            <div className="tournament-board-meta"><strong>{message.author_name}{message.is_organizer ? '（主催者）' : ''}</strong><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('ja-JP')}</time></div>
+            <p className="tournament-board-message">{message.body}</p>
+          </article>) : <p className="setting-help">まだコメントはありません。</p>}
+        </div>
+        {(isOwner || (tournament.joinedPlayers || []).some(player => !player.isDemo && (String(player.userId || player.id) === String(currentUserId) || String(player.teamMate?.userId || player.teamMate?.id || '') === String(currentUserId)))) ? <form className="tournament-board-form" onSubmit={postBoardMessage}>
+          <textarea aria-label="コメント入力" value={boardText} maxLength={1000} onChange={event => setBoardText(event.target.value)} placeholder="コメントを入力" rows={3} />
+          <div className="tournament-board-actions">
+            {isOwner && <button type="button" className="tournament-board-quick-message" onClick={() => setBoardText(`${roundAnnouncement}を開始してください。配信台の方は入室お願いします。`)}>試合開始アナウンス</button>}
+            <button className="submit" type="submit" disabled={boardBusy || !boardText.trim()}>{boardBusy ? '投稿中…' : '投稿する'}</button>
+          </div>
+        </form> : <p className="setting-help">コメントできるのは主催者と大会参加者のみです。</p>}
+        {boardError && <p className="form-error" role="alert">{boardError.replaceAll('掲示板', 'コメント')}</p>}
+      </section>
     </section>
     </div>}
     {isOwner && (!tournament.bracket || showTournamentOverview) && <div className="tournament-delete-section"><button className="danger-button" type="button" onClick={deleteTournament}>この大会を削除</button></div>}
