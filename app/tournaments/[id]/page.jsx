@@ -188,6 +188,7 @@ export default function TournamentPage() {
   const [invitePreview, setInvitePreview] = useState(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [showTeamJoinOptions, setShowTeamJoinOptions] = useState(false);
   const [currentUserId, setCurrentUserId] = useState('');
   const [accessToken, setAccessToken] = useState('');
   useEffect(() => {
@@ -1489,6 +1490,28 @@ export default function TournamentPage() {
     finally { setInviteBusy(false); }
   }
 
+  async function registerSoloTeam() {
+    if (!accessToken) {
+      window.location.href = '/login?next=' + encodeURIComponent('/tournaments/' + id);
+      return;
+    }
+    setInviteBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/tournaments/team-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ id, action: 'solo' }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'ソロチームを登録できませんでした。');
+      setShowTeamJoinOptions(false);
+      await loadTournament();
+      setNotice('ソロチームとして参加登録しました。');
+    } catch (error) { setError(error.message || 'ソロチームを登録できませんでした。'); }
+    finally { setInviteBusy(false); }
+  }
+
   function dismissTeamInvitation() {
     const url = new URL(window.location.href);
     url.searchParams.delete('teamInvite');
@@ -1614,6 +1637,25 @@ export default function TournamentPage() {
   if (!tournament) return <main className="page">
     <section className="intro">
       <a className="back-link" href="/">← 大会一覧に戻る</a><h1>{error || '大会が見つかりません'}</h1><p>大会情報はサーバーで管理されています。URLや通信状況を確認してください。</p></section></main>;
+
+  if (showTeamJoinOptions) return <main className="page tournament-detail-page">
+    <section className="intro">
+      <button className="back-link" type="button" onClick={() => setShowTeamJoinOptions(false)}>← 大会に戻る</button>
+      <h1>チームの参加方法</h1>
+      <p>チーム大会への参加方法を選択してください。</p>
+      <div className="detail-card" style={{ display: 'grid', gap: 12, padding: 16, marginTop: 16 }}>
+        <h2>Switchを2台使用してソロチームで参加</h2>
+        <p>自分1人でSwitchを2台使用して参加する場合はこちらを選択してください。人間の参加者は1人のまま、1チームとして成立します。チーム名には「(ソロチーム)」と表示されます。</p>
+        <button className="submit" type="button" disabled={inviteBusy} onClick={registerSoloTeam}>{inviteBusy ? '登録中…' : 'ソロチームで参加'}</button>
+      </div>
+      <div className="detail-card" style={{ display: 'grid', gap: 12, padding: 16, marginTop: 16 }}>
+        <h2>ペアを招待して参加</h2>
+        <p>一緒に参加する相手を招待します。相手が招待を承認すると、2人で1チームとして成立します。</p>
+        <button className="submit" type="button" disabled={inviteBusy} onClick={shareTeamInvitation}>{inviteBusy ? '処理中…' : 'ペア招待URLを発行'}</button>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
+  </main>;
 
   if (inviteToken) return <main className="page tournament-detail-page">
     <section className="intro">
@@ -2051,9 +2093,9 @@ export default function TournamentPage() {
                 <button className="submit" type="submit">参加登録する</button>
               </form>
         )}
-        {!tournament.bracket && tournament.teamTournament && isMyTeamCaptain && !myTeam.teamMate &&
-          <button className="submit overview-team-invite-button" type="button" disabled={inviteBusy} onClick={shareTeamInvitation}>
-            {inviteBusy ? 'URLを発行中…' : 'ペアを招待'}
+        {!tournament.bracket && tournament.teamTournament && isMyTeamCaptain && !myTeam.teamMate && !myTeam.soloTeam &&
+          <button className="submit overview-team-invite-button" type="button" disabled={inviteBusy} onClick={() => { setError(''); setShowTeamJoinOptions(true); }}>
+            ペアを招待
           </button>}
         {!tournament.bracket && !tournament.teamTournament && joinedPlayers.some(player =>
           !player.isDemo && String(player.userId || player.id) === String(currentUserId)) &&
