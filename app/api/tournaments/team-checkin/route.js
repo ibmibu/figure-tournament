@@ -5,7 +5,7 @@ import { drawRandomTeamRoster, isTeamMember, isTeamTournament, teamRegistrationP
 
 export const dynamic = 'force-dynamic';
 const fail = (error, status = 400) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
-const client = (key) => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, key, {
+const client = key => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, key, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -16,6 +16,12 @@ async function getUser(request) {
   return error ? null : user;
 }
 
+async function readTournament(supabase, id) {
+  const { data, error } = await supabase.from('tournaments').select('data').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data?.data || null;
+}
+
 function standaloneMember(player, member) {
   return {
     id: String(member.userId || member.id),
@@ -24,6 +30,38 @@ function standaloneMember(player, member) {
     friendCode: String(member.friendCode || ''),
     joinedAt: member.joinedAt || player.joinedAt || '',
   };
+}
+
+function drawCheckedInTeams(tournament, checkIns) {
+  const checked = new Set(checkIns.map(String));
+  const players = Array.isArray(tournament.joinedPlayers) ? tournament.joinedPlayers : [];
+  const checkedPlayers = [];
+  for (const player of players) {
+    if (!player || player.isDemo) continue;
+    const captainId = String(player.userId || player.id);
+    const mateId = String(player.teamMate?.userId || player.teamMate?.id || '');
+    if (player.soloTeam === true) {
+      if (checked.has(captainId)) checkedPlayers.push(player);
+      continue;
+    }
+    if (player.teamMate) {
+      const captainPresent = checked.has(captainId);
+      const matePresent = Boolean(mateId && checked.has(mateId));
+      if (captainPresent && matePresent) checkedPlayers.push(player);
+      else {
+        // A member of an invited pair who checks in alone becomes an
+        // individual entrant, so an absent partner never blocks them.
+        if (captainPresent) {
+          const { teamMate, ...captain } = player;
+          checkedPlayers.push(captain);
+        }
+        if (matePresent) checkedPlayers.push(standaloneMember(player, player.teamMate));
+      }
+      continue;
+    }
+    if (checked.has(captainId)) checkedPlayers.push(player);
+  }
+  return drawRandomTeamRoster({ ...tournament, joinedPlayers: checkedPlayers });
 }
 
 export async function POST(request) {
@@ -51,19 +89,18 @@ export async function POST(request) {
     const ownerToken = String(body?.ownerToken || '');
     const isOwner = String(tournament.ownerUserId || '') === String(user.id) ||
       (!tournament.ownerUserId && ownerToken && ownerToken === String(row.owner_token || ''));
-    const players = Array.isArray(tournament.joinedPlayers) ? tournament.joinedPlayers : [];
-    const checkIns = Array.isArray(tournament.teamCheckIns) ? tournament.teamCheckIns.map(String) : [];
 
     if (action === 'start') {
       if (!isOwner) return fail('主催者のみチェックインを開始できます。', 403);
       if (tournament.bracket || tournament.teamCheckInStartedAt || tournament.status !== '募集中')
         return fail('チェックインを開始できる状態ではありません。', 409);
-      const registeredTeams = teamRegistrationPlan(tournament).teamCount;
-      if (registeredTeams < 2) return fail('大会開始には参加可能なチームが2チーム以上必要です。', 409);
+      if (teamRegistrationPlan(tournament).teamCount < 2)
+        return fail('大会開始には参加可能なチームが2チーム以上必要です。', 409);
       const next = {
         ...tournament,
         status: 'チェックイン中',
         teamCheckIns: [],
+        teamCheckInCount: 0,
         teamCheckInStartedAt: new Date().toISOString(),
         teamCheckInCompletedAt: null,
       };
@@ -73,66 +110,56 @@ export async function POST(request) {
       return NextResponse.json({ ok: true });
     }
 
-    if (!tournament.teamCheckInStartedAt || tournament.teamCheckInCompletedAt || tournament.status !== 'チェックイン中')
-      return fail('現在チェックインを受け付けていません。', 409);
-
     if (action === 'check-in') {
-      const registered = players.some(player => !player.isDemo && isTeamMember(player, user.id));
-      if (!registered) return fail('この大会の参加登録がありません。', 403);
-      if (checkIns.includes(String(user.id))) return NextResponse.json({ ok: true, checkedIn: true });
-      const next = { ...tournament, teamCheckIns: [...checkIns, String(user.id)] };
-      const { data: saved, error } = await saveTournamentRevision(supabase, id, tournament, next);
-      if (error) throw error;
-      if (!saved?.length) return fail('他の操作が先に保存されました。再読み込みしてやり直してください。', 409);
-      return NextResponse.json({ ok: true, checkedIn: true });
+      // Check-in is a shared roster write. Re-read and retry on revision
+      // conflicts so several participants checking in together do not lose
+      // one another's check-in records.
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const latest = await readTournament(supabase, id);
+        if (!latest || !isTeamTournament(latest)) return fail('大会が見つかりません。', 404);
+        if (!latest.teamCheckInStartedAt || latest.teamCheckInCompletedAt || latest.status !== 'チェックイン中')
+          return fail('現在チェックインを受け付けていません。', 409);
+        const players = Array.isArray(latest.joinedPlayers) ? latest.joinedPlayers : [];
+        if (!players.some(player => !player.isDemo && isTeamMember(player, user.id)))
+          return fail('この大会の参加登録がありません。', 403);
+        const checkIns = Array.isArray(latest.teamCheckIns) ? latest.teamCheckIns.map(String) : [];
+        if (checkIns.includes(String(user.id))) return NextResponse.json({ ok: true, checkedIn: true });
+        const next = { ...latest, teamCheckIns: [...checkIns, String(user.id)] };
+        const { data: saved, error } = await saveTournamentRevision(supabase, id, latest, next);
+        if (error) throw error;
+        if (saved?.length) return NextResponse.json({ ok: true, checkedIn: true });
+      }
+      return fail('チェックインが集中しています。画面を更新してもう一度お試しください。', 409);
     }
 
     if (!isOwner) return fail('主催者のみチームを結成できます。', 403);
-
-    const checked = new Set(checkIns);
-    const checkedPlayers = [];
-    for (const player of players) {
-      if (!player || player.isDemo) continue;
-      const captainId = String(player.userId || player.id);
-      const mateId = String(player.teamMate?.userId || player.teamMate?.id || '');
-      if (player.soloTeam === true) {
-        if (checked.has(captainId)) checkedPlayers.push(player);
-        continue;
-      }
-      if (player.teamMate) {
-        const captainPresent = checked.has(captainId);
-        const matePresent = Boolean(mateId && checked.has(mateId));
-        if (captainPresent && matePresent) checkedPlayers.push(player);
-        else {
-          // A member of an invited pair who checks in alone becomes an
-          // individual entrant, so an absent partner never blocks them.
-          if (captainPresent) {
-            const { teamMate, ...captain } = player;
-            checkedPlayers.push(captain);
-          }
-          if (matePresent) checkedPlayers.push(standaloneMember(player, player.teamMate));
-        }
-        continue;
-      }
-      if (checked.has(captainId)) checkedPlayers.push(player);
+    // The organizer may close check-in while participants are still submitting.
+    // Re-read after every optimistic conflict so the final draw includes every
+    // check-in committed before the close operation wins its revision.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const latest = await readTournament(supabase, id);
+      if (!latest || !isTeamTournament(latest)) return fail('大会が見つかりません。', 404);
+      if (!latest.teamCheckInStartedAt || latest.teamCheckInCompletedAt || latest.status !== 'チェックイン中')
+        return fail('現在チームを結成できる状態ではありません。', 409);
+      const checkIns = Array.isArray(latest.teamCheckIns) ? latest.teamCheckIns.map(String) : [];
+      const draw = drawCheckedInTeams(latest, checkIns);
+      if (draw.teams.length < 2)
+        return fail('チェックイン済みの参加者が不足しています。2チーム以上必要です。', 409);
+      const next = {
+        ...latest,
+        joinedPlayers: draw.teams,
+        teamProvisionalPlayers: draw.provisionalPlayers,
+        teamCheckInCompletedAt: new Date().toISOString(),
+        teamCheckInCount: checkIns.length,
+        status: 'チーム結成済み',
+        characterDeclarations: {},
+        declarationPhase: latest.characterDeclaration ? 'pending' : latest.declarationPhase,
+      };
+      const { data: saved, error } = await saveTournamentRevision(supabase, id, latest, next);
+      if (error) throw error;
+      if (saved?.length) return NextResponse.json({ ok: true });
     }
-
-    const draw = drawRandomTeamRoster({ ...tournament, joinedPlayers: checkedPlayers });
-    if (draw.teams.length < 2) return fail('チェックイン済みの参加者が不足しています。2チーム以上必要です。', 409);
-    const next = {
-      ...tournament,
-      joinedPlayers: draw.teams,
-      teamProvisionalPlayers: draw.provisionalPlayers,
-      teamCheckInCompletedAt: new Date().toISOString(),
-      teamCheckInCount: checkIns.length,
-      status: 'チーム結成済み',
-      characterDeclarations: {},
-      declarationPhase: tournament.characterDeclaration ? 'pending' : tournament.declarationPhase,
-    };
-    const { data: saved, error } = await saveTournamentRevision(supabase, id, tournament, next);
-    if (error) throw error;
-    if (!saved?.length) return fail('他の操作が先に保存されました。更新してやり直してください。', 409);
-    return NextResponse.json({ ok: true });
+    return fail('チェックインの更新が集中しています。画面を更新してもう一度お試しください。', 409);
   } catch (error) {
     console.error('POST /api/tournaments/team-checkin failed:', error);
     return fail('チェックインまたはチーム結成を保存できませんでした。', 500);
