@@ -43,7 +43,8 @@ export default function OverlayScoreboardArtwork({ config, match, title, selecte
       : d.nameAlign === 'inner'
         ? (key === 'name1' ? 'flex-end' : 'flex-start')
         : (key === 'name1' ? 'flex-start' : 'flex-end'),
-    fontSize: d.nameFontSize, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden',
+    fontSize: m.teamTournament ? Math.min(d.nameFontSize, 18) : d.nameFontSize,
+    fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden',
     lineHeight: 1,
   });
   const nameShapeMask = (key, inner = false) => parallelogramMask(
