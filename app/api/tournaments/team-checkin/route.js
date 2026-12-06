@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { saveTournamentRevision } from '../../../../lib/tournament-save';
-import { drawRandomTeamRoster, isTeamMember, isTeamTournament } from '../../../../lib/team-tournament';
+import { drawRandomTeamRoster, isTeamMember, isTeamTournament, teamRegistrationPlan } from '../../../../lib/team-tournament';
 
 export const dynamic = 'force-dynamic';
 const fail = (error, status = 400) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -58,10 +58,7 @@ export async function POST(request) {
       if (!isOwner) return fail('主催者のみチェックインを開始できます。', 403);
       if (tournament.bracket || tournament.teamCheckInStartedAt || tournament.status !== '募集中')
         return fail('チェックインを開始できる状態ではありません。', 409);
-      const plan = drawRandomTeamRoster({ ...tournament, joinedPlayers: [] });
-      void plan;
-      const registeredTeams = players.filter(player => player?.teamMate || player?.soloTeam === true).length +
-        Math.floor(players.filter(player => player && !player.teamMate && player.soloTeam !== true).length / 2);
+      const registeredTeams = teamRegistrationPlan(tournament).teamCount;
       if (registeredTeams < 2) return fail('大会開始には参加可能なチームが2チーム以上必要です。', 409);
       const next = {
         ...tournament,
@@ -110,7 +107,10 @@ export async function POST(request) {
         else {
           // A member of an invited pair who checks in alone becomes an
           // individual entrant, so an absent partner never blocks them.
-          if (captainPresent) checkedPlayers.push(({ teamMate, ...captain }) => captain)(player);
+          if (captainPresent) {
+            const { teamMate, ...captain } = player;
+            checkedPlayers.push(captain);
+          }
           if (matePresent) checkedPlayers.push(standaloneMember(player, player.teamMate));
         }
         continue;
