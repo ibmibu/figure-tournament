@@ -1,28 +1,8 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createAdminAuthClients, authorizeAdminRequest } from '../../../../lib/server/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
-function clients() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !anonKey || !serviceKey) throw new Error('Supabase server environment variables are missing.');
-  return {
-    auth: createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } }),
-    admin: createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }),
-  };
-}
-
-async function authorize(request) {
-  const token = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!token) return null;
-  const { auth, admin } = clients();
-  const { data: { user }, error } = await auth.auth.getUser(token);
-  if (error || !user || !process.env.FIGURE_STATS_ADMIN_USER_ID ||
-      String(user.id) !== String(process.env.FIGURE_STATS_ADMIN_USER_ID)) return null;
-  return admin;
-}
 
 function cleanAnnouncement(input) {
   const title = typeof input?.title === 'string' ? input.title.trim() : '';
@@ -46,10 +26,10 @@ export async function GET(request) {
     const manage = url.searchParams.get('manage') === '1';
     let admin;
     if (manage) {
-      admin = await authorize(request);
+      admin = await authorizeAdminRequest(request);
       if (!admin) return json({ error: '管理者権限が必要です。' }, 403);
     } else {
-      const { admin: service } = clients();
+      const { admin: service } = createAdminAuthClients();
       admin = service;
     }
     const { data, error } = await admin.from('site_announcements')
@@ -67,7 +47,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const admin = await authorize(request);
+    const admin = await authorizeAdminRequest(request);
     if (!admin) return json({ error: '管理者権限が必要です。' }, 403);
     const parsed = cleanAnnouncement(await request.json());
     if (parsed.error) return json({ error: parsed.error }, 400);
@@ -85,7 +65,7 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
-    const admin = await authorize(request);
+    const admin = await authorizeAdminRequest(request);
     if (!admin) return json({ error: '管理者権限が必要です。' }, 403);
     const input = await request.json();
     const id = String(input?.id || '');
@@ -109,7 +89,7 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
-    const admin = await authorize(request);
+    const admin = await authorizeAdminRequest(request);
     if (!admin) return json({ error: '管理者権限が必要です。' }, 403);
     const input = await request.json();
     const id = String(input?.id || '');
