@@ -2229,7 +2229,7 @@ export default function TournamentPage() {
         ? <button type="button" onClick={withdrawTournament}>{tournament.teamTournament && !isTeamCaptain(player, currentUserId) ? 'ペアから抜ける' : '参加を解除'}</button> : null)}</li>)}</ul> : <p className="setting-help">まだ参加者はいません。</p>}
       {tournament.teamTournament && provisionalTeamPlayers.length > 0 && tournament.bracket &&
         <p className="setting-help team-provisional-note">仮参加（対戦表には入りません）：{provisionalTeamPlayers.map(player => player.name).join('、')}</p>}
-      {tournament.teamTournament && !tournament.bracket && provisionalTeamPlayers.length > 0 &&
+      {tournament.teamTournament && !tournament.bracket && !tournament.teamCheckInStartedAt && provisionalTeamPlayers.length > 0 &&
         <p className="setting-help team-provisional-note">{tournament.teamCheckInCompletedAt
           ? '仮参加（待機中）：' + provisionalTeamPlayers.map(player => player.name).join('、') + '。欠員が出た場合の繰り上げ候補です。'
           : '仮参加者は追加のソロ参加者が登録されると抽選対象になります。チームの組み合わせはチェックイン終了後にランダム抽選します。'}</p>}
