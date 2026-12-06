@@ -2186,7 +2186,7 @@ body .tournament-detail-page .bracket-admin-log-dot{
 .home-announcement-title:hover{text-decoration:underline}
 .announcement-detail-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(25,22,32,.48)}
 .announcement-detail-dialog{position:relative;width:min(100%,560px);max-height:min(80vh,720px);overflow:auto;padding:24px;border-radius:10px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.2)}
-.announcement-detail-close{position:absolute;top:10px;right:12px;width:32px;height:32px;border:0;border-radius:6px;background:#f1eff5;color:#4b4655;font-size:22px;line-height:1;cursor:pointer}
+.announcement-detail-close{position:absolute;top:10px;right:12px;width:32px;height:32px;border:0;border-radius:6px;background:#f1eff5;color:#4b4655;font-size:22px;line-height:1;cursor:pointer;box-shadow:none;text-shadow:none;filter:none;outline:none}
 .announcement-detail-dialog time{display:block;margin:0 40px 8px 0;color:#777381;font-size:12px}
 .announcement-detail-dialog h3{margin:0 36px 14px 0;color:#302a3b;font-size:18px;line-height:1.5}
 .announcement-detail-dialog p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;color:#494552}
