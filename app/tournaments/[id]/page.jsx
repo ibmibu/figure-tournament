@@ -868,8 +868,7 @@ export default function TournamentPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'チェックインを更新できませんでした。');
-      if (result.tournament) applyTournamentSnapshot(result.tournament);
-      else await loadTournament();
+      await loadTournament();
       setNotice(action === 'start'
         ? 'チェックイン受付を開始しました。参加者はチェックインしてください。'
         : 'チェックインを締め切り、参加者の確認とチーム結成が完了しました。');
