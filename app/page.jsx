@@ -113,7 +113,9 @@ export default function Home() {
     const cached = readAnnouncementCache('home');
     if (cached) setAnnouncements(cached.announcements);
 
-    if (!cached?.fresh) {
+    const browserReload = typeof window !== 'undefined'
+      && window.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+    if (!cached?.fresh || browserReload) {
       fetch('/api/announcements')
         .then(async response => {
           const result = await response.json();
