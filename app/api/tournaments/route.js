@@ -158,6 +158,7 @@ function isFinishedTournamentRow(row) {
 const LIVE_TOURNAMENT_FIELDS = [
   'name', 'date', 'status', 'format', 'bestOf', 'tournamentType', 'participants',
   'joinedPlayers', 'bracket', 'stages', 'stageRejects', 'stageSettings',
+  'teamCheckIns', 'teamCheckInStartedAt', 'teamCheckInCompletedAt', 'teamCheckInCount',
   'stageActionRevision', 'ownerUserId', 'characterDeclaration', 'characterDeclarationCount', 'teamTournament', 'teamAttack', 'teamProvisionalPlayers',
   'characterRestriction', 'declarationPhase', 'characterDeclarations',
   'characterReports', 'streamUrl', 'streamFriendCode', 'seriesTags',
