@@ -98,6 +98,14 @@ export default function Home() {
   const finished = tournaments.filter(t=>isFinished(t)&&finishedAt(t)>=cutoff).sort((a,b)=>finishedAt(b)-finishedAt(a));
   return <main className="page">
     
+    <section className="tournaments home-announcements">
+      <div className="section-title"><h2>お知らせ</h2></div>
+      <article className="home-announcement-item">
+        <time dateTime="2026-12-07">2026/12/07</time>
+        <h3>チーム大会の進行方法について</h3>
+        <p>チーム大会は「大会開始 → チェックイン → チーム結成」の順で進行します。チェックイン済みの参加者を対象にチームを結成し、奇数で余った参加者は仮参加として待機します。</p>
+      </article>
+    </section>
     <section className="tournaments">
       <div className="section-title">
         <h2>大会一覧</h2>
