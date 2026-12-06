@@ -70,7 +70,7 @@ export async function POST(request) {
       const { data: saved, error } = await saveTournamentRevision(supabase, id, tournament, next);
       if (error) throw error;
       if (!saved?.length) return fail('他の操作が先に保存されました。更新してやり直してください。', 409);
-      return NextResponse.json({ ok: true, tournament: next });
+      return NextResponse.json({ ok: true });
     }
 
     if (!tournament.teamCheckInStartedAt || tournament.teamCheckInCompletedAt || tournament.status !== 'チェックイン中')
