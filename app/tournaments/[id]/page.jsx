@@ -896,6 +896,7 @@ export default function TournamentPage() {
       setTournament(previous => previous ? {
         ...previous,
         teamCheckIns: [...new Set([...(previous.teamCheckIns || []), String(currentUserId)])],
+        teamCheckInCount: Math.max(Number(previous.teamCheckInCount || 0), (previous.teamCheckIns || []).length + 1),
       } : previous);
       setNotice('チェックインしました。');
     } catch (error) {
@@ -2150,7 +2151,7 @@ export default function TournamentPage() {
           : tournament.declarationPhase === 'published' ? 'トーナメント表へ' : '大会を開始する'}</button>}
         {tournament.bracket && <button className="overview-bracket-button" type="button" onClick={() => { setShowTournamentOverview(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>トーナメント表へ</button>}
         {tournament.teamTournament && tournament.teamCheckInStartedAt && !tournament.teamCheckInCompletedAt && <>
-          <p className="setting-help overview-join-status">チェックイン済み：{teamCheckIns.length}/{teamCheckInEligibleCount}人</p>
+          <p className="setting-help overview-join-status">チェックイン済み：{Number(tournament.teamCheckInCount ?? teamCheckIns.length)}/{teamCheckInEligibleCount}人</p>
           {myTeam && (myTeamCheckedIn
             ? <p className="setting-help overview-join-status">チェックイン済みです。</p>
             : <button className="submit" type="button" onClick={submitTeamCheckIn} disabled={savingBracket || !accessToken}>チェックインする</button>)}
@@ -2158,7 +2159,7 @@ export default function TournamentPage() {
         {tournament.teamTournament && tournament.teamCheckInCompletedAt &&
           <p className="setting-help overview-join-status">チーム結成済み：{registeredTeamCount}チーム</p>}
         {(tournament.canEditSettings || (isOwner && !tournament.bracket)) && <a className="button-link overview-edit-link" href={`/tournaments/new?edit=${encodeURIComponent(id)}`}>編集</a>}
-        {!tournament.bracket && !(tournament.teamTournament ? myTeam : joinedPlayers.some(player =>
+        {!tournament.bracket && !tournament.teamCheckInStartedAt && !(tournament.teamTournament ? myTeam : joinedPlayers.some(player =>
           !player.isDemo && String(player.userId || player.id) === String(currentUserId))) && (
           registeredTeamCount >= Number(tournament.participants || 8)
             ? <p className="setting-help overview-join-status">定員に達しています。</p>
@@ -2168,7 +2169,7 @@ export default function TournamentPage() {
                 <button className="submit" type="submit">参加登録する</button>
               </form>
         )}
-        {!tournament.bracket && tournament.teamTournament && isMyTeamCaptain && !myTeam.teamMate && !myTeam.soloTeam &&
+        {!tournament.bracket && !tournament.teamCheckInStartedAt && tournament.teamTournament && isMyTeamCaptain && !myTeam.teamMate && !myTeam.soloTeam &&
           <button className="submit overview-team-invite-button" type="button" disabled={inviteBusy} onClick={() => { setError(''); setShowTeamJoinOptions(true); }}>
             ペアを招待
           </button>}
@@ -2230,7 +2231,9 @@ export default function TournamentPage() {
       {tournament.teamTournament && provisionalTeamPlayers.length > 0 && tournament.bracket &&
         <p className="setting-help team-provisional-note">仮参加（対戦表には入りません）：{provisionalTeamPlayers.map(player => player.name).join('、')}</p>}
       {tournament.teamTournament && !tournament.bracket && provisionalTeamPlayers.length > 0 &&
-        <p className="setting-help team-provisional-note">仮参加者は追加のソロ参加者が登録されると抽選対象になります。ペアの組み合わせは大会開始時にランダム抽選し、仮参加のままなら対戦表には入りません。</p>}
+        <p className="setting-help team-provisional-note">{tournament.teamCheckInCompletedAt
+          ? '仮参加（待機中）：' + provisionalTeamPlayers.map(player => player.name).join('、') + '。欠員が出た場合の繰り上げ候補です。'
+          : '仮参加者は追加のソロ参加者が登録されると抽選対象になります。チームの組み合わせはチェックイン終了後にランダム抽選します。'}</p>}
       <section className="tournament-board" aria-label="大会コメント">
         <h3>コメント</h3>
         <p className="setting-help">大会開始前の質問・連絡にも利用できます。</p>
