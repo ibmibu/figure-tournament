@@ -855,23 +855,83 @@ export default function TournamentPage() {
     }
   }
 
+  async function teamCheckInAction(action) {
+    if (!isOwner || savingBracket) return;
+    setSavingBracket(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/tournaments/team-checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ id, action, ownerToken: ownerId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'チェックインを更新できませんでした。');
+      if (result.tournament) applyTournamentSnapshot(result.tournament);
+      else await loadTournament();
+      setNotice(action === 'start'
+        ? 'チェックイン受付を開始しました。参加者はチェックインしてください。'
+        : 'チェックインを締め切り、参加者の確認とチーム結成が完了しました。');
+    } catch (error) {
+      setError(error.message || 'チェックインを更新できませんでした。');
+    } finally {
+      setSavingBracket(false);
+    }
+  }
+
+  async function submitTeamCheckIn() {
+    if (!accessToken || savingBracket || !tournament?.teamTournament) return;
+    setSavingBracket(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/tournaments/team-checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ id, action: 'check-in' }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'チェックインできませんでした。');
+      setTournament(previous => previous ? {
+        ...previous,
+        teamCheckIns: [...new Set([...(previous.teamCheckIns || []), String(currentUserId)])],
+      } : previous);
+      setNotice('チェックインしました。');
+    } catch (error) {
+      setError(error.message || 'チェックインできませんでした。');
+    } finally {
+      setSavingBracket(false);
+    }
+  }
+
   async function startBracket() {
     if (!isOwner) return;
+    if (tournament.teamTournament && !tournament.teamCheckInStartedAt) {
+      await teamCheckInAction('start');
+      return;
+    }
+    if (tournament.teamTournament && !tournament.teamCheckInCompletedAt) {
+      await teamCheckInAction('complete');
+      return;
+    }
     const teamPlan = tournament.teamTournament ? teamRegistrationPlan(tournament) : null;
     const teamCount = teamPlan ? teamPlan.teamCount : (tournament.joinedPlayers || []).length;
     if (teamCount < 2) {
-      setError(tournament.teamTournament ? '大会開始には正式参加チームが2チーム以上必要です。' : 'トーナメント開始には参加者が2人以上必要です。');
+      setError(tournament.teamTournament ? 'チェックイン済みの参加者から2チーム以上を結成できません。' : 'トーナメント開始には参加者が2人以上必要です。');
       return;
     }
-    if (teamPlan?.provisionalPlayers.length &&
-        !window.confirm('仮参加の' + teamPlan.provisionalPlayers.map(p => p.name).join('、') +
+    const provisional = tournament.teamTournament && tournament.teamCheckInCompletedAt
+      ? (tournament.teamProvisionalPlayers || []) : (teamPlan?.provisionalPlayers || []);
+    if (provisional.length &&
+        !window.confirm('仮参加の' + provisional.map(p => p.name).join('、') +
           'さんは今回はトーナメントに参加できません。この内容で大会を開始しますか？')) return;
     if (tournament.characterDeclaration && tournament.declarationPhase !== 'published') {
       await saveBracket({ ...tournament, status: 'キャラ宣言中', declarationPhase: 'collecting', characterDeclarations: {} });
       return;
     }
-    // Draw only when Start is pressed; being eligible before start never fixes a pair.
-    const draw = teamPlan ? drawRandomTeamRoster(tournament) : null;
+    // Team rosters are drawn when check-in closes. Never redraw them here.
+    const draw = teamPlan && !tournament.teamCheckInCompletedAt ? drawRandomTeamRoster(tournament) : null;
     const prepared = draw
       ? { ...tournament, joinedPlayers: draw.teams, teamProvisionalPlayers: draw.provisionalPlayers }
       : tournament;
@@ -1681,7 +1741,12 @@ export default function TournamentPage() {
   const teamPlan = teamRegistrationPlan(tournament);
   const registeredTeamCount = tournament.teamTournament ? teamPlan.teamCount : joinedPlayers.length;
   const provisionalTeamPlayers = tournament.teamTournament
-    ? (tournament.bracket ? tournament.teamProvisionalPlayers || [] : teamPlan.provisionalPlayers) : [];
+    ? (tournament.bracket || tournament.teamCheckInCompletedAt
+        ? tournament.teamProvisionalPlayers || [] : teamPlan.provisionalPlayers) : [];
+  const teamCheckIns = Array.isArray(tournament.teamCheckIns) ? tournament.teamCheckIns.map(String) : [];
+  const myTeamCheckedIn = Boolean(currentUserId && teamCheckIns.includes(String(currentUserId)));
+  const teamCheckInEligibleCount = joinedPlayers.reduce((count, player) =>
+    count + (player?.teamMate ? 2 : 1), 0);
   const myProvisional = provisionalTeamPlayers.some(player =>
     String(player.userId || player.id) === String(currentUserId));
   const myTeam = tournament.teamTournament
@@ -2080,8 +2145,18 @@ export default function TournamentPage() {
     <section className="create-panel tournament-detail" id="tournament-overview">
       <div className="tournament-card-top"><h2>大会概要</h2></div>
       <div className="overview-actions">
-        {isOwner && !tournament.bracket && tournament.declarationPhase !== 'collecting' && <button className="submit overview-start-button" type="button" onClick={startBracket} disabled={savingBracket || registeredTeamCount < 2}>{tournament.declarationPhase === 'published' ? 'トーナメント表へ' : '大会を開始する'}</button>}
+        {isOwner && !tournament.bracket && tournament.declarationPhase !== 'collecting' && <button className="submit overview-start-button" type="button" onClick={startBracket} disabled={savingBracket || (!tournament.teamTournament && registeredTeamCount < 2)}>{tournament.teamTournament
+          ? (!tournament.teamCheckInStartedAt ? '大会を開始してチェックイン' : !tournament.teamCheckInCompletedAt ? 'チェックインを締め切ってチーム結成' : tournament.declarationPhase === 'published' ? 'トーナメント表を作成' : 'トーナメント表へ')
+          : tournament.declarationPhase === 'published' ? 'トーナメント表へ' : '大会を開始する'}</button>}
         {tournament.bracket && <button className="overview-bracket-button" type="button" onClick={() => { setShowTournamentOverview(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>トーナメント表へ</button>}
+        {tournament.teamTournament && tournament.teamCheckInStartedAt && !tournament.teamCheckInCompletedAt && <>
+          <p className="setting-help overview-join-status">チェックイン済み：{teamCheckIns.length}/{teamCheckInEligibleCount}人</p>
+          {myTeam && (myTeamCheckedIn
+            ? <p className="setting-help overview-join-status">チェックイン済みです。</p>
+            : <button className="submit" type="button" onClick={submitTeamCheckIn} disabled={savingBracket || !accessToken}>チェックインする</button>)}
+        </>}
+        {tournament.teamTournament && tournament.teamCheckInCompletedAt &&
+          <p className="setting-help overview-join-status">チーム結成済み：{registeredTeamCount}チーム</p>}
         {(tournament.canEditSettings || (isOwner && !tournament.bracket)) && <a className="button-link overview-edit-link" href={`/tournaments/new?edit=${encodeURIComponent(id)}`}>編集</a>}
         {!tournament.bracket && !(tournament.teamTournament ? myTeam : joinedPlayers.some(player =>
           !player.isDemo && String(player.userId || player.id) === String(currentUserId))) && (
