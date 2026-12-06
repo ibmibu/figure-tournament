@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { readTournamentCache, writeTournamentCache } from '../lib/tournament-cache';
 import { readTabSnapshot, writeTabSnapshot } from '../lib/tab-snapshot';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
+import { readAnnouncementCache, writeAnnouncementCache, updateAnnouncementCaches } from '../lib/announcement-cache';
 
 function formatStartDate(value) {
   if (!value) return '';
@@ -106,20 +107,33 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     const supabase = getSupabaseBrowserClient();
-    const loadAnnouncements = async session => {
-      try {
-        const response = await fetch('/api/announcements', { cache: 'no-store' });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
-        if (active) setAnnouncements(result.announcements || []);
-      } catch {
-        // Keep the announcement section quiet when loading fails.
-      }
+
+    // Render the last successful result immediately. Refresh only after the
+    // 24-hour cache expires; this keeps ordinary visits off the API entirely.
+    const cached = readAnnouncementCache('home');
+    if (cached) setAnnouncements(cached.announcements);
+
+    if (!cached?.fresh) {
+      fetch('/api/announcements')
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
+          const latest = result.announcements || [];
+          writeAnnouncementCache('home', latest);
+          if (active) setAnnouncements(latest);
+        })
+        .catch(() => {
+          // Keep cached announcements visible if a background refresh fails.
+        });
+    }
+
+    const checkAdmin = async session => {
       if (!session?.access_token) {
         if (active) setIsSiteAdmin(false);
         return;
       }
       try {
+        // Authorization checks are deliberately never cached.
         const response = await fetch('/api/announcements?manage=1', {
           cache: 'no-store',
           headers: { Authorization: 'Bearer ' + session.access_token },
@@ -129,9 +143,10 @@ export default function Home() {
         if (active) setIsSiteAdmin(false);
       }
     };
-    supabase.auth.getSession().then(({ data }) => loadAnnouncements(data?.session || null));
+
+    supabase.auth.getSession().then(({ data }) => checkAdmin(data?.session || null));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      void loadAnnouncements(session || null);
+      void checkAdmin(session || null);
     });
     return () => {
       active = false;
@@ -170,10 +185,11 @@ export default function Home() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'お知らせを保存できませんでした。');
+      updateAnnouncementCaches({ announcement: result.announcement });
       setAnnouncements(current => [
         result.announcement,
         ...current.filter(item => item.id !== result.announcement.id),
-      ].sort((a, b) => String(b.date).localeCompare(String(a.date))));
+      ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 3));
       resetAnnouncementForm();
     } catch (error) {
       setAnnouncementError(error.message || 'お知らせを保存できませんでした。');
@@ -197,6 +213,7 @@ export default function Home() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'お知らせを削除できませんでした。');
+      updateAnnouncementCaches({ deletedId: id });
       setAnnouncements(current => current.filter(item => item.id !== id));
       setSelectedAnnouncement(current => current?.id === id ? null : current);
       if (editingAnnouncementId === id) resetAnnouncementForm();
