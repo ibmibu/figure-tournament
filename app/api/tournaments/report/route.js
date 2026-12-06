@@ -21,16 +21,19 @@ export async function POST(request) {
   if(readError)throw readError;
   if(!row)return NextResponse.json({error:'大会が見つかりません。'},{status:404});
   const t=row.data||{};
-  if(t.teamTournament===true)return NextResponse.json({error:'チーム大会の結果は個人戦績にカウントしません。'},{status:409});
   if(t.characterDeclaration)return NextResponse.json({error:'キャラ宣言ありの大会では終了後のキャラ報告は不要です。'},{status:409});
   if(!t.bracket?.rounds?.length)return NextResponse.json({error:'大会開始後に報告してください。'},{status:400});
-  const player=(t.joinedPlayers||[]).find(p=>!p.isDemo&&String(p.userId||p.id)===String(user.id));
-  if(!player)return NextResponse.json({error:'参加者ではありません。'},{status:403});
-  // Check eligibility against a corrected read-only bracket. A report save
-  // does not overwrite any in-progress match data.
-  const placement=getCharacterReportPlacement(repairPrematureAdvances(t).bracket,player.id);
+  const entry=(t.joinedPlayers||[]).find(p=>!p.isDemo&&
+    (String(p.userId||p.id)===String(user.id)||String(p.teamMate?.userId||p.teamMate?.id||'')===String(user.id)));
+  if(!entry)return NextResponse.json({error:'参加者ではありません。'},{status:403});
+  const isMate=String(entry.teamMate?.userId||entry.teamMate?.id||'')===String(user.id);
+  const player=isMate?entry.teamMate:entry;
+  // Team members share the team's placement, but each account stores a
+  // separate character report so the result graphic can show both players.
+  const placement=getCharacterReportPlacement(repairPrematureAdvances(t).bracket,entry.id);
   if(!placement)return NextResponse.json({error:'1勝以上かつ、準決勝敗退または決勝終了で3位以内が確定した選手のみ報告できます。'},{status:403});
-  const updated={...t,characterReports:{...(t.characterReports||{}),[String(player.id)]:{characters}}};
+  const reportKey=String(player.id||player.userId||entry.id);
+  const updated={...t,characterReports:{...(t.characterReports||{}),[reportKey]:{characters}}};
   const {data:changed,error:writeError}=await saveTournamentRevision(admin,id,t,updated);
   if(writeError)throw writeError;
   if(!changed?.length)return NextResponse.json({error:'他の更新が先に保存されました。再試行してください。'},{status:409});
