@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { readTournamentCache, writeTournamentCache } from '../lib/tournament-cache';
 import { readTabSnapshot, writeTabSnapshot } from '../lib/tab-snapshot';
+import { getSupabaseBrowserClient } from '../lib/supabase/client';
 
 function formatStartDate(value) {
   if (!value) return '';
@@ -42,6 +43,14 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const refreshRef = useRef(null);
+  const [announcements, setAnnouncements] = useState([]);
+  const [isSiteAdmin, setIsSiteAdmin] = useState(false);
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementBody, setAnnouncementBody] = useState('');
+  const [announcementDate, setAnnouncementDate] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  const [editingAnnouncementId, setEditingAnnouncementId] = useState('');
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [announcementError, setAnnouncementError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -92,6 +101,114 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+    const loadAnnouncements = async session => {
+      try {
+        const response = await fetch('/api/announcements', { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'お知らせを読み込めませんでした。');
+        if (active) setAnnouncements(result.announcements || []);
+      } catch (error) {
+        if (active) setAnnouncementError(error.message || 'お知らせを読み込めませんでした。');
+      }
+      if (!session?.access_token) {
+        if (active) setIsSiteAdmin(false);
+        return;
+      }
+      try {
+        const response = await fetch('/api/announcements?manage=1', {
+          cache: 'no-store',
+          headers: { Authorization: 'Bearer ' + session.access_token },
+        });
+        if (active) setIsSiteAdmin(response.ok);
+      } catch {
+        if (active) setIsSiteAdmin(false);
+      }
+    };
+    supabase.auth.getSession().then(({ data }) => loadAnnouncements(data?.session || null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void loadAnnouncements(session || null);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const resetAnnouncementForm = () => {
+    setEditingAnnouncementId('');
+    setAnnouncementTitle('');
+    setAnnouncementBody('');
+    setAnnouncementDate(new Date().toLocaleDateString('sv-SE'));
+    setAnnouncementError('');
+  };
+
+  const saveAnnouncement = async event => {
+    event.preventDefault();
+    if (!isSiteAdmin || announcementSaving) return;
+    setAnnouncementSaving(true);
+    setAnnouncementError('');
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) throw new Error('ログイン状態を確認できません。再度ログインしてください。');
+      const response = await fetch('/api/announcements', {
+        method: editingAnnouncementId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({
+          ...(editingAnnouncementId ? { id: editingAnnouncementId } : {}),
+          title: announcementTitle,
+          body: announcementBody,
+          date: announcementDate,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'お知らせを保存できませんでした。');
+      setAnnouncements(current => [
+        result.announcement,
+        ...current.filter(item => item.id !== result.announcement.id),
+      ].sort((a, b) => String(b.date).localeCompare(String(a.date))));
+      resetAnnouncementForm();
+    } catch (error) {
+      setAnnouncementError(error.message || 'お知らせを保存できませんでした。');
+    } finally {
+      setAnnouncementSaving(false);
+    }
+  };
+
+  const deleteAnnouncement = async id => {
+    if (!isSiteAdmin || !window.confirm('このお知らせを削除しますか？')) return;
+    setAnnouncementError('');
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) throw new Error('ログイン状態を確認できません。再度ログインしてください。');
+      const response = await fetch('/api/announcements', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'お知らせを削除できませんでした。');
+      setAnnouncements(current => current.filter(item => item.id !== id));
+      if (editingAnnouncementId === id) resetAnnouncementForm();
+    } catch (error) {
+      setAnnouncementError(error.message || 'お知らせを削除できませんでした。');
+    }
+  };
+
+  const editAnnouncement = item => {
+    setEditingAnnouncementId(item.id);
+    setAnnouncementTitle(item.title);
+    setAnnouncementBody(item.body);
+    setAnnouncementDate(String(item.date).slice(0, 10));
+    setAnnouncementError('');
+  };
+
   const now = Date.now();
   const active = tournaments.filter(t=>!isFinished(t)).sort((a,b)=>sortActiveTournaments(a,b,now));
   const cutoff = Date.now()-14*24*60*60*1000;
@@ -100,11 +217,29 @@ export default function Home() {
     
     <section className="tournaments home-announcements">
       <div className="section-title"><h2>お知らせ</h2></div>
-      <article className="home-announcement-item">
-        <time dateTime="2026-12-07">2026/12/07</time>
-        <h3>チーム大会の進行方法について</h3>
-        <p>チーム大会は「大会開始 → チェックイン → チーム結成」の順で進行します。チェックイン済みの参加者を対象にチームを結成し、奇数で余った参加者は仮参加として待機します。</p>
-      </article>
+      {isSiteAdmin && <form className="announcement-admin-form" onSubmit={saveAnnouncement}>
+        <h3>{editingAnnouncementId ? 'お知らせを編集' : 'お知らせを投稿'}</h3>
+        <label>日付<input type="date" value={announcementDate} onChange={event => setAnnouncementDate(event.target.value)} required /></label>
+        <label>タイトル<input type="text" value={announcementTitle} onChange={event => setAnnouncementTitle(event.target.value)} maxLength={100} placeholder="タイトル" required /></label>
+        <label>本文<textarea value={announcementBody} onChange={event => setAnnouncementBody(event.target.value)} maxLength={2000} rows={4} placeholder="お知らせの内容" required /></label>
+        {announcementError && <p className="form-error" role="alert">{announcementError}</p>}
+        <div className="announcement-admin-actions">
+          <button className="submit" type="submit" disabled={announcementSaving}>{announcementSaving ? '保存中…' : editingAnnouncementId ? '更新する' : '投稿する'}</button>
+          {editingAnnouncementId && <button type="button" onClick={resetAnnouncementForm}>編集をキャンセル</button>}
+        </div>
+      </form>}
+      {announcementError && !isSiteAdmin && <p className="form-error" role="alert">{announcementError}</p>}
+      <div className="home-announcement-list">
+        {announcements.length ? announcements.map(item => <article className="home-announcement-item" key={item.id}>
+          <time dateTime={String(item.date).slice(0, 10)}>{String(item.date).slice(0, 10).replaceAll('-', '/')}</time>
+          <h3>{item.title}</h3>
+          <p>{item.body}</p>
+          {isSiteAdmin && <div className="announcement-item-actions">
+            <button type="button" onClick={() => editAnnouncement(item)}>編集</button>
+            <button type="button" className="danger-button" onClick={() => deleteAnnouncement(item.id)}>削除</button>
+          </div>}
+        </article>) : <p className="announcement-empty">現在お知らせはありません。</p>}
+      </div>
     </section>
     <section className="tournaments">
       <div className="section-title">
