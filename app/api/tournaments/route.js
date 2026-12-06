@@ -526,9 +526,20 @@ export async function PUT(request) {
       ? existingOwnerId === user.id
       : Boolean(legacyOwnerToken && row.owner_token === legacyOwnerToken);
     const siteAdmin = isSiteAdministrator(user);
+    const rosterIdentity = list => (Array.isArray(list) ? list : []).map(player => ({
+      id: String(player?.id || ''),
+      userId: String(player?.userId || player?.id || ''),
+      name: String(player?.name || ''),
+      soloTeam: player?.soloTeam === true,
+      teamMate: player?.teamMate ? {
+        id: String(player.teamMate.id || ''),
+        userId: String(player.teamMate.userId || player.teamMate.id || ''),
+        name: String(player.teamMate.name || ''),
+      } : null,
+    }));
     if (existing.teamCheckInStartedAt &&
-        JSON.stringify(input.joinedPlayers ?? existing.joinedPlayers ?? []) !==
-        JSON.stringify(existing.joinedPlayers ?? [])) {
+        JSON.stringify(rosterIdentity(input.joinedPlayers ?? existing.joinedPlayers)) !==
+        JSON.stringify(rosterIdentity(existing.joinedPlayers))) {
       return NextResponse.json({ error: 'チェックイン開始後は参加チームを変更できません。' }, { status: 409 });
     }
 
