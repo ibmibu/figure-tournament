@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminAuthClients, authorizeAdminRequest } from '../../../../lib/server/admin-auth';
+import { createAdminAuthClients, authorizeAdminRequest } from '../../../lib/server/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
