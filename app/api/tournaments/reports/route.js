@@ -18,14 +18,24 @@ export async function GET(request) {
     const bracket = repairPrematureAdvances(tournament).bracket;
     const placements = tournament.resultPlacements || [];
     const placeRank = place => ({ '優勝': 0, '準優勝': 1, '3位': 2, 'ベスト4': 2 })[place] ?? 99;
-    const players = (tournament.joinedPlayers || []).filter(p => !p.isDemo).map(p => ({
-      id: String(p.id),
-      name: p.name || p.displayName || '名前未登録',
-      characters: tournament.characterReports?.[String(p.id)]?.characters || [],
-      place: getCharacterReportPlacement(bracket, p.id) || placements.find(entry => String(entry.playerId) === String(p.id))?.place || ''
-    })).filter(p => p.characters.length > 0).sort((a, b) => placeRank(a.place) - placeRank(b.place));
-    // Count all actual entrants, not just the players who filed reports.
-    const participantCount = (tournament.joinedPlayers || []).filter(p => !p.isDemo).length;
+    const entrants = (tournament.joinedPlayers || []).filter(p => !p.isDemo).flatMap(p => {
+      const place = getCharacterReportPlacement(bracket, p.id) || placements.find(entry => String(entry.playerId) === String(p.id))?.place || '';
+      const members = [{ id: p.id, name: p.name || p.displayName || '名前未登録' }];
+      if (tournament.teamTournament && p.teamMate) members.push({
+        id: p.teamMate.id || p.teamMate.userId,
+        name: p.teamMate.name || '名前未登録',
+      });
+      return members.map(member => ({
+        id: String(member.id),
+        name: member.name,
+        characters: tournament.characterReports?.[String(member.id)]?.characters || [],
+        place,
+      }));
+    });
+    const players = entrants.filter(p => p.characters.length > 0)
+      .sort((a, b) => placeRank(a.place) - placeRank(b.place));
+    // Team tournament participants count each individual team member.
+    const participantCount = entrants.length;
     return NextResponse.json({ name: tournament.name || '', participantCount, players }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Public character reports:', error);
