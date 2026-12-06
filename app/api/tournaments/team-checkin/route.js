@@ -52,7 +52,8 @@ function drawCheckedInTeams(tournament, checkIns) {
         // A member of an invited pair who checks in alone becomes an
         // individual entrant, so an absent partner never blocks them.
         if (captainPresent) {
-          const { teamMate, ...captain } = player;
+          const captain = { ...player };
+          delete captain.teamMate;
           checkedPlayers.push(captain);
         }
         if (matePresent) checkedPlayers.push(standaloneMember(player, player.teamMate));
