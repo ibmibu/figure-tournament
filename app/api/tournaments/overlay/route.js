@@ -110,8 +110,17 @@ async function selectOverlay(db, owner, player, bracketView = false) {
   if (player) {
     let rows = await readOverlayIndex(db, { joinedPlayers: [{ userId: player }] });
     let selected = await bestParticipant(db, rows, player, participantFields, bracketView);
-    if (!selected && !rows.length) {
+    if (!selected) {
+      // Team members are nested under the captain's registration entry.
+      rows = await readOverlayIndex(db, { joinedPlayers: [{ teamMate: { userId: player } }] });
+      selected = await bestParticipant(db, rows, player, participantFields, bracketView);
+    }
+    if (!selected) {
       rows = await readOverlayIndex(db, { joinedPlayers: [{ id: player }] });
+      selected = await bestParticipant(db, rows, player, participantFields, bracketView);
+    }
+    if (!selected) {
+      rows = await readOverlayIndex(db, { joinedPlayers: [{ teamMate: { id: player } }] });
       selected = await bestParticipant(db, rows, player, participantFields, bracketView);
     }
     return selected ? { row: selected.row, personalMatch: selected.item, role: 'participant' } : null;
@@ -124,8 +133,16 @@ async function selectOverlay(db, owner, player, bracketView = false) {
 
   let entered = await readOverlayIndex(db, { joinedPlayers: [{ userId: owner }] });
   let participant = await bestParticipant(db, entered, owner, participantFields, bracketView);
-  if (!participant && !entered.length) {
+  if (!participant) {
+    entered = await readOverlayIndex(db, { joinedPlayers: [{ teamMate: { userId: owner } }] });
+    participant = await bestParticipant(db, entered, owner, participantFields, bracketView);
+  }
+  if (!participant) {
     entered = await readOverlayIndex(db, { joinedPlayers: [{ id: owner }] });
+    participant = await bestParticipant(db, entered, owner, participantFields, bracketView);
+  }
+  if (!participant) {
+    entered = await readOverlayIndex(db, { joinedPlayers: [{ teamMate: { id: owner } }] });
     participant = await bestParticipant(db, entered, owner, participantFields, bracketView);
   }
   if (participant?.priority > 1 && (!currentOrganizer ||
