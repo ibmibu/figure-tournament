@@ -2142,18 +2142,13 @@ body .tournament-detail-page .bracket-admin-log-dot{
 .tournament-create-page .tournament-type-options .format-option strong { font-size: 15px; }
 
 
-/* Team tournament cards: soft red for the upper team and soft blue for the lower team. */
+/* Team tournament cards: vivid but light red (upper) and blue (lower).
+   Keep the score column on its original theme colors. */
 .tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1),
 .tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1).winner-line{
-  background:#f8dddd!important;color:#283447!important;
-}
-.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(1) .player-score{
-  background:#efc4c4!important;color:#283447!important;border-left-color:#e6b5b5!important;
+  background:#f3bcbc!important;color:#283447!important;
 }
 .tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2),
 .tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2).winner-line{
-  background:#dce9f8!important;color:#283447!important;
-}
-.tournament-detail-page .team-tournament-bracket .bracket-match .match-player-line:nth-child(2) .player-score{
-  background:#c4d9f1!important;color:#283447!important;border-left-color:#b4cde9!important;
+  background:#b8d4f5!important;color:#283447!important;
 }
