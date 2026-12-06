@@ -1742,7 +1742,7 @@ export default function TournamentPage() {
   const teamCheckIns = Array.isArray(tournament.teamCheckIns) ? tournament.teamCheckIns.map(String) : [];
   const myTeamCheckedIn = Boolean(currentUserId && teamCheckIns.includes(String(currentUserId)));
   const teamCheckInEligibleCount = joinedPlayers.reduce((count, player) =>
-    count + (player?.teamMate ? 2 : 1), 0);
+    count + (player?.isDemo ? 0 : player?.teamMate ? 2 : 1), 0);
   const myProvisional = provisionalTeamPlayers.some(player =>
     String(player.userId || player.id) === String(currentUserId));
   const myTeam = tournament.teamTournament
@@ -2141,7 +2141,7 @@ export default function TournamentPage() {
     <section className="create-panel tournament-detail" id="tournament-overview">
       <div className="tournament-card-top"><h2>大会概要</h2></div>
       <div className="overview-actions">
-        {isOwner && !tournament.bracket && tournament.declarationPhase !== 'collecting' && <button className="submit overview-start-button" type="button" onClick={startBracket} disabled={savingBracket || (!tournament.teamTournament && registeredTeamCount < 2)}>{tournament.teamTournament
+        {isOwner && !tournament.bracket && tournament.declarationPhase !== 'collecting' && <button className="submit overview-start-button" type="button" onClick={startBracket} disabled={savingBracket || registeredTeamCount < 2}>{tournament.teamTournament
           ? (!tournament.teamCheckInStartedAt ? '大会を開始してチェックイン' : !tournament.teamCheckInCompletedAt ? 'チェックインを締め切ってチーム結成' : tournament.characterDeclaration && tournament.declarationPhase !== 'published' ? 'キャラ宣言を開始' : 'トーナメント表を作成')
           : tournament.declarationPhase === 'published' ? 'トーナメント表へ' : '大会を開始する'}</button>}
         {tournament.bracket && <button className="overview-bracket-button" type="button" onClick={() => { setShowTournamentOverview(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>トーナメント表へ</button>}
