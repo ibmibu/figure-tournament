@@ -198,6 +198,7 @@ export default function Home() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'お知らせを削除できませんでした。');
       setAnnouncements(current => current.filter(item => item.id !== id));
+      setSelectedAnnouncement(current => current?.id === id ? null : current);
       if (editingAnnouncementId === id) resetAnnouncementForm();
     } catch (error) {
       setAnnouncementError(error.message || 'お知らせを削除できませんでした。');
@@ -245,10 +246,6 @@ export default function Home() {
             <time dateTime={String(item.date).slice(0, 10)}>{String(item.date).slice(0, 10).replaceAll('-', '/')}</time>
             {item.title}
           </button>
-          {isSiteAdmin && <div className="announcement-item-actions">
-            <button type="button" onClick={() => editAnnouncement(item)}>編集</button>
-            <button type="button" className="danger-button" onClick={() => deleteAnnouncement(item.id)}>削除</button>
-          </div>}
         </article>) : <p className="announcement-empty">現在お知らせはありません。</p>}
       </div>
       {selectedAnnouncement && <div className="announcement-detail-backdrop" onClick={() => setSelectedAnnouncement(null)}>
@@ -259,6 +256,7 @@ export default function Home() {
           <p>{selectedAnnouncement.body}</p>
           <div className="announcement-detail-actions">
             {isSiteAdmin && <button type="button" onClick={() => { const item = selectedAnnouncement; setSelectedAnnouncement(null); editAnnouncement(item); }}>編集</button>}
+            {isSiteAdmin && <button type="button" className="danger-button" onClick={() => deleteAnnouncement(selectedAnnouncement.id)}>削除</button>}
             <button type="button" className="submit" onClick={() => setSelectedAnnouncement(null)}>閉じる</button>
           </div>
         </section>
