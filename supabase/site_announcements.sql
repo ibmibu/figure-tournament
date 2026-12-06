@@ -13,3 +13,14 @@ create index if not exists site_announcements_date_idx
 
 alter table public.site_announcements enable row level security;
 -- No direct client policies. Reads and all mutations go through the server API.
+
+-- Preserve the announcement that was previously hard-coded on the homepage.
+insert into public.site_announcements (title, body, date)
+select
+  'チーム大会の進行方法について',
+  'チーム大会は「大会開始 → チェックイン → チーム結成」の順で進行します。チェックイン済みの参加者を対象にチームを結成し、奇数で余った参加者は仮参加として待機します。',
+  date '2026-12-07'
+where not exists (
+  select 1 from public.site_announcements
+  where title = 'チーム大会の進行方法について' and date = date '2026-12-07'
+);
