@@ -77,7 +77,6 @@ export async function POST(request) {
       return fail('現在チェックインを受け付けていません。', 409);
 
     if (action === 'check-in') {
-      if (isOwner) return fail('主催者アカウントは参加者としてチェックインできません。', 403);
       const registered = players.some(player => !player.isDemo && isTeamMember(player, user.id));
       if (!registered) return fail('この大会の参加登録がありません。', 403);
       if (checkIns.includes(String(user.id))) return NextResponse.json({ ok: true, checkedIn: true });
@@ -85,7 +84,7 @@ export async function POST(request) {
       const { data: saved, error } = await saveTournamentRevision(supabase, id, tournament, next);
       if (error) throw error;
       if (!saved?.length) return fail('他の操作が先に保存されました。再読み込みしてやり直してください。', 409);
-      return NextResponse.json({ ok: true, checkedIn: true, tournament: next });
+      return NextResponse.json({ ok: true, checkedIn: true });
     }
 
     if (!isOwner) return fail('主催者のみチームを結成できます。', 403);
