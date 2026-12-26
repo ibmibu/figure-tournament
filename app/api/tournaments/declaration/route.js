@@ -42,15 +42,20 @@ export async function POST(request) {
       } } };
     } else if (action === 'publish') {
       if (t.ownerUserId !== auth.user.id) return NextResponse.json({ error: '主催者のみ公開できます。' }, { status: 403 });
-      if (!players.length || players.some(p =>
-        !validDeclaration(t, declarations[String(p.id)], REPORT_FIGHTERS)))
-        return NextResponse.json({ error: `全員の${declarationCount(t)}キャラ宣言がそろっていません。` }, { status: 409 });
+      if (!players.length)
+        return NextResponse.json({ error: '参加者がいません。' }, { status: 409 });
       const reports = { ...(t.characterReports || {}) };
-      for (const player of players) {
+      const joinedPlayers = players.map(player => {
         const declaration = declarations[String(player.id)];
+        if (!validDeclaration(t, declaration, REPORT_FIGHTERS)) {
+          return { ...player, declarationDQ: true };
+        }
         reports[String(player.id)] = { characters: declaredCharacters(declaration) };
-      }
-      next = { ...t, declarationPhase: 'published', characterReports: reports };
+        return { ...player, declarationDQ: false };
+      });
+      next = { ...t, joinedPlayers, declarationPhase: 'published',
+        characterReports: reports,
+        declarationDQPlayerIds: joinedPlayers.filter(player => player.declarationDQ).map(player => String(player.id)) };
     } else return NextResponse.json({ error: '操作が不正です。' }, { status: 400 });
     const { data: updated, error: updateError } = await saveTournamentRevision(db,id,t,next);
     if (updateError) throw updateError;
