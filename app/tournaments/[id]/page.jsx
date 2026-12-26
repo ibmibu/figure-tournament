@@ -931,8 +931,19 @@ export default function TournamentPage() {
     const prepared = draw
       ? { ...tournament, joinedPlayers: draw.teams, teamProvisionalPlayers: draw.provisionalPlayers }
       : tournament;
-    const next = { ...prepared, status: '対戦中',
-      bracket: makeBracket(teamBracketEntrants(prepared)),
+    const declarationDQPlayers = tournament.characterDeclaration && tournament.declarationPhase === 'published'
+      ? (prepared.joinedPlayers || []).filter(player => player.declarationDQ) : [];
+    const bracketPlayers = tournament.characterDeclaration && tournament.declarationPhase === 'published'
+      ? { ...prepared, joinedPlayers: (prepared.joinedPlayers || []).filter(player => !player.declarationDQ) }
+      : prepared;
+    const entrants = teamBracketEntrants(bracketPlayers);
+    if (entrants.length < 2) {
+      setError('キャラ宣言未入力によるDQを除くと、トーナメントに進める参加者が2人未満です。');
+      return;
+    }
+    const next = { ...bracketPlayers, status: '対戦中',
+      bracket: makeBracket(entrants),
+      declarationDQPlayerIds: declarationDQPlayers.map(player => String(player.id)),
       streamMatchId: undefined, streamMatchManual: false, resultPlacements: null };
     await saveBracket(next);
     setShowTournamentOverview(false);
@@ -1793,7 +1804,11 @@ export default function TournamentPage() {
         {submitted && <p>宣言済みです。公開をお待ちください。</p>}
         {isOwner && <><h3>参加者の宣言状況</h3>
           <ul className="joined-player-list">{joinedPlayers.map(p => <li key={p.id}><span>{p.name}</span><strong>{tournament.characterDeclarations?.[String(p.id)] ? '入力済み' : '未入力'}</strong></li>)}</ul>
-          <button className="submit" type="button" disabled={declarationBusy || !joinedPlayers.length || joinedPlayers.some(p => !tournament.characterDeclarations?.[String(p.id)])} onClick={() => declarationAction('publish')}>宣言を公開</button>
+          <button className="submit" type="button" disabled={declarationBusy || !joinedPlayers.length} onClick={() => {
+            const missing = joinedPlayers.filter(p => !validDeclaration(tournament, tournament.characterDeclarations?.[String(p.id)], FIGHTERS));
+            if (missing.length && !window.confirm(`未宣言の${missing.length}人はDQとなり、トーナメントに参加できません。このまま宣言を公開しますか？`)) return;
+            declarationAction('publish');
+          }}>宣言を公開</button>
         </>}
         {!me && !isOwner && <p>大会参加者のみキャラ宣言を送信できます。</p>}
       </section>
