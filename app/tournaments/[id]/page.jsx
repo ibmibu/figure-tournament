@@ -941,7 +941,7 @@ export default function TournamentPage() {
       setError('キャラ宣言未入力によるDQを除くと、トーナメントに進める参加者が2人未満です。');
       return;
     }
-    const next = { ...bracketPlayers, status: '対戦中',
+    const next = { ...prepared, status: '対戦中',
       bracket: makeBracket(entrants),
       declarationDQPlayerIds: declarationDQPlayers.map(player => String(player.id)),
       streamMatchId: undefined, streamMatchManual: false, resultPlacements: null };
